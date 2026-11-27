@@ -330,6 +330,7 @@ for await status in reachability.statusUpdates { … }
 - Redirects are **followed transparently by default** (`URLSession` behavior); opt out per request with `redirectPolicy: .deny` to see the 3xx yourself.
 - `.multipart` assembles the whole body **in memory** — fine for form-sized payloads; for large binaries prefer `.file(_:contentType:)`, which streams from disk via an upload task.
 - `URLSession` may transparently retry a dropped connection before PalNetworking sees the failure, so servers can log more physical attempts than `RetryInterceptor`'s cap — the cap governs logical attempts.
+- **Logs show calls, not attempts.** `LoggingInterceptor` sits outside `RetryInterceptor`, so it records one exchange per call, timed across every attempt and backoff, and so does DebugKit's inspector. The attempts show in `RetryInterceptor`'s own `.debug` line per retry: its number, the delay and the failure. `AuthInterceptor`'s retry after a refresh folds the same way.
 - The `baseURLProvider` init resolves the base URL per request — the seam behind [PalDebugKit](PalDebugKit.md)'s environment switcher.
 
 See also: [Architecture](../ARCHITECTURE.md) · [PalAuth](PalAuth.md)

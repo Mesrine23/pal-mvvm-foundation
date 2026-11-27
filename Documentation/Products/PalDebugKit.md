@@ -37,7 +37,7 @@ let client = HTTPClient(
 #endif
 ```
 
-Order is **inspector → mock → Logging → Retry → Auth → transport**, so mocked calls are logged for free and the inspector times each exchange from its start. It records the exchange when it finishes, so a call still in flight isn't in Logs yet.
+Order is **inspector → mock → Logging → Retry → Auth → transport**, so mocked calls are logged for free and the inspector times each exchange from its start. It records the exchange when it finishes, so a call still in flight isn't in Logs yet. A call that `RetryInterceptor` retried is one row, timed across every attempt: the attempts are in the system log, one `.debug` line per retry. A call `AuthInterceptor` retried after a refresh is one row too, next to the refresh's own row.
 
 `tokenProvider` comes from PalNetworking's [auth wiring](PalNetworking.md#auth-refresh-single-flight). Build the client your refresher uses on the same `baseURLProvider`, with the inspector and mock interceptors but no `AuthInterceptor`, so an environment switch moves login and refresh too, and Logs show them.
 
