@@ -123,7 +123,8 @@ import PalPersistence
     let resolved = EnvironmentResolver.baseURL(
         for: .default,
         default: try #require(URL(string: "https://fallback.example.com")),
-        defaults: defaults
+        defaults: defaults,
+        isActive: true
     )
     #expect(resolved == staging.baseURL)
 }
@@ -190,6 +191,97 @@ import PalPersistence
     let fallback = try #require(URL(string: "https://fallback.example.com"))
     let resolved = EnvironmentResolver.baseURL(for: .default, default: fallback, defaults: try makeDefaults())
     #expect(resolved == fallback)
+}
+
+// MARK: - Before enable()
+
+@Test func inspectorRecordsNothingUntilActive() async throws {
+    let store = NetworkLogStore()
+    let activation = DebugKitActivation()
+    let interceptor = DebugInspectorInterceptor(store: store) { activation.isActive }
+    let next: Next = { _ in NetworkResponse(statusCode: 200, data: Data("{}".utf8)) }
+    let request = try transportRequest(method: "GET", url: "https://example.com/a")
+
+    _ = try await interceptor.intercept(request, next: next)
+    #expect(await store.all.isEmpty)
+
+    activation.activate()
+    _ = try await interceptor.intercept(request, next: next)
+    #expect(await store.all.count == 1)
+}
+
+@Test func mockInterceptorPassesThroughUntilActive() async throws {
+    let registry = try makeRegistry()
+    await registry.setGlobalEnabled(true)
+    await registry.upsert(MockRecord(method: "GET", path: "/users", isEnabled: true, statusCode: 200, body: Data("mocked".utf8)))
+    let activation = DebugKitActivation()
+    let interceptor = MockInterceptor(registry: registry) { activation.isActive }
+    let next: Next = { _ in NetworkResponse(statusCode: 200, data: Data("real".utf8)) }
+    let request = try transportRequest(method: "GET", url: "https://api.example.com/users")
+
+    let before = try await interceptor.intercept(request, next: next)
+    #expect(before.data == Data("real".utf8))
+
+    activation.activate()
+    let after = try await interceptor.intercept(request, next: next)
+    #expect(after.data == Data("mocked".utf8))
+}
+
+@Test @MainActor func resolverReturnsTheFallbackUntilActive() throws {
+    let defaults = try makeDefaults()
+    let store = EnvironmentStore(defaults: defaults)
+    let prod = APIEnvironment(name: "Prod", baseURL: try #require(URL(string: "https://prod.example.com")))
+    let staging = APIEnvironment(name: "Staging", baseURL: try #require(URL(string: "https://staging.example.com")))
+    store.register([prod, staging], for: .default)
+    store.select(staging, for: .default)
+
+    #expect(EnvironmentResolver.baseURL(for: .default, default: prod.baseURL, defaults: defaults, isActive: false) == prod.baseURL)
+    #expect(EnvironmentResolver.baseURL(for: .default, default: prod.baseURL, defaults: defaults, isActive: true) == staging.baseURL)
+}
+
+@Test @MainActor func environmentStoreCanDeferItsSavedSelection() throws {
+    let defaults = try makeDefaults()
+    let staging = APIEnvironment(name: "Staging", baseURL: try #require(URL(string: "https://staging.example.com")))
+    EnvironmentStore(defaults: defaults).register([staging], for: .default)
+
+    let deferred = EnvironmentStore(defaults: defaults, loadsSavedSelection: false)
+    #expect(deferred.selected.isEmpty)
+
+    deferred.loadSavedSelection()
+    #expect(deferred.selected[.default] == staging)
+}
+
+@Test func aReopenedRegistryKeepsTheSavedMocksThroughItsFirstChange() async throws {
+    let defaults = try makeDefaults()
+    let earlier = MockRegistry(defaults: defaults)
+    await earlier.setGlobalEnabled(true)
+    await earlier.upsert(MockRecord(method: "GET", path: "/users", isEnabled: true, statusCode: 200, body: Data("saved".utf8)))
+
+    let reopened = MockRegistry(defaults: defaults)
+    await reopened.upsert(MockRecord(method: "GET", path: "/posts", statusCode: 200))
+
+    let again = MockRegistry(defaults: defaults)
+    #expect(await again.all.map(\.path) == ["/users", "/posts"])
+    #expect(await again.isGlobalEnabled)
+}
+
+// Holds only while no test in this process calls `PalDebugTools.shared.enable()`.
+@Test @MainActor func theSharedToolsDoNothingBeforeEnable() async throws {
+    let tools = PalDebugTools.shared
+    #expect(tools.isEnabled == false)
+    let next: Next = { _ in NetworkResponse(statusCode: 200, data: Data("real".utf8)) }
+    let request = try transportRequest(method: "GET", url: "https://api.example.com/users")
+
+    _ = try await tools.inspectorInterceptor.intercept(request, next: next)
+    let passed = try await tools.mockInterceptor.intercept(request, next: next)
+
+    #expect(await tools.logStore.all.isEmpty)
+    #expect(passed.data == Data("real".utf8))
+    let defaults = try makeDefaults()
+    let staging = APIEnvironment(name: "Staging", baseURL: try #require(URL(string: "https://staging.example.com")))
+    EnvironmentStore(defaults: defaults).register([staging], for: .default)
+    let fallback = try #require(URL(string: "https://prod.example.com"))
+    #expect(EnvironmentResolver.baseURL(for: .default, default: fallback, defaults: defaults) == fallback)
 }
 
 // MARK: - Helpers

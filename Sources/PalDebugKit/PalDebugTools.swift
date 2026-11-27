@@ -23,26 +23,39 @@ public final class PalDebugTools {
 
     let logStore = NetworkLogStore()
     let mockRegistry = MockRegistry()
-    let environmentStore = EnvironmentStore()
+    let environmentStore = EnvironmentStore(loadsSavedSelection: false)
 
     private init() {}
 
     /// Turns the suite on and registers a client's environments.
+    ///
+    /// Until the first call in a launch, the suite does nothing: the inspector
+    /// records nothing, the mock interceptor answers nothing, ``EnvironmentResolver``
+    /// returns its fallback, and saved mocks and environments stay unread. Call it
+    /// before the client's first request.
     /// - Parameters:
     ///   - environments: The selectable environments (empty if you only want Logs/Mocks).
     ///   - clientID: The client they belong to. Defaults to ``ClientID/default``.
     public func enable(environments: [APIEnvironment] = [], for clientID: ClientID = .default) {
         isEnabled = true
+        DebugKitActivation.shared.activate()
+        environmentStore.loadSavedSelection()
         if !environments.isEmpty {
             environmentStore.register(environments, for: clientID)
         }
     }
 
-    /// The network inspector — insert it **outermost** in the client's chain.
-    public var inspectorInterceptor: any Interceptor { DebugInspectorInterceptor(store: logStore) }
+    /// The network inspector — insert it **outermost** in the client's chain. It
+    /// records nothing until ``enable(environments:for:)`` runs.
+    public var inspectorInterceptor: any Interceptor {
+        DebugInspectorInterceptor(store: logStore) { DebugKitActivation.shared.isActive }
+    }
 
-    /// The response mocker — insert it just inside the inspector.
-    public var mockInterceptor: any Interceptor { MockInterceptor(registry: mockRegistry) }
+    /// The response mocker — insert it just inside the inspector. It answers
+    /// nothing until ``enable(environments:for:)`` runs.
+    public var mockInterceptor: any Interceptor {
+        MockInterceptor(registry: mockRegistry) { DebugKitActivation.shared.isActive }
+    }
 
     /// Emits whenever the active environment changes; observe it to run your reset.
     /// Each access returns an **independent subscription** — safe to observe from

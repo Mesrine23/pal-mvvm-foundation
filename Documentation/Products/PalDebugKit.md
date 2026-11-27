@@ -71,7 +71,7 @@ The base URL resolves per request through `EnvironmentResolver` (synchronous, of
 
 ## Gating (default-OFF, triple fenced)
 
-1. **Runtime flag** — `PalDebugTools` is OFF until `enable(…)`; `present()` is inert otherwise.
+1. **Runtime switch** — nothing in DebugKit acts until `enable(…)` runs in the launch: the inspector records nothing, mocks answer nothing, `EnvironmentResolver` returns your default URL, saved mocks and environments stay unread, and `present()` is inert. Call it before the client's first request. A build that wires DebugKit but never calls `enable(…)` gets none of it, even on a device where a debug build saved mocks or an environment.
 2. **App compilation flag `DEBUGKIT`** — wrap the wiring in `#if DEBUGKIT`, defined only in the app configurations that should carry tools (e.g. Debug + a Beta config). App Store config never defines it.
 3. **Data fence** — you pass a per-configuration environment list, so release has nothing to switch to.
 

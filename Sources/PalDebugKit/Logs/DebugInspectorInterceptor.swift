@@ -3,16 +3,22 @@ import PalNetworking
 
 /// The outermost interceptor: records every exchange (request start → response/error)
 /// with real timing into a ``NetworkLogStore``. Sensitive headers are redacted at
-/// capture; bodies are stored as a capped preview only.
+/// capture; bodies are stored as a capped preview only. While `isActive` is false,
+/// calls pass through unrecorded.
 struct DebugInspectorInterceptor: Interceptor {
 
     private let store: NetworkLogStore
+    private let isActive: @Sendable () -> Bool
 
-    init(store: NetworkLogStore) {
+    init(store: NetworkLogStore, isActive: @escaping @Sendable () -> Bool = { true }) {
         self.store = store
+        self.isActive = isActive
     }
 
     func intercept(_ request: TransportRequest, next: Next) async throws(NetworkError) -> NetworkResponse {
+        guard isActive() else {
+            return try await next(request)
+        }
         let clock = ContinuousClock()
         let start = clock.now
         let method = request.urlRequest.httpMethod ?? "GET"

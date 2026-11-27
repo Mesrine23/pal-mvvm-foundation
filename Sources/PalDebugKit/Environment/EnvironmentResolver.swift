@@ -7,7 +7,10 @@ import PalPersistence
 /// next request with no client rebuild.
 public enum EnvironmentResolver {
 
-    /// The active base URL for a client, or `fallback` if none is selected.
+    /// The active base URL for a client, or `fallback` if none is selected or
+    /// ``PalDebugTools/enable(environments:for:)`` hasn't run in this launch — so a
+    /// selection saved by an earlier debug build never moves a build that doesn't
+    /// turn DebugKit on.
     /// - Parameters:
     ///   - clientID: The client. Defaults to ``ClientID/default``.
     ///   - fallback: The URL to use before any selection (typically the app's default).
@@ -17,6 +20,11 @@ public enum EnvironmentResolver {
         default fallback: URL,
         defaults: UserDefaultsService = UserDefaultsService()
     ) -> URL {
-        defaults.get(.palDebugSelectedEnvironments)?[clientID.rawValue]?.baseURL ?? fallback
+        baseURL(for: clientID, default: fallback, defaults: defaults, isActive: DebugKitActivation.shared.isActive)
+    }
+
+    static func baseURL(for clientID: ClientID, default fallback: URL, defaults: UserDefaultsService, isActive: Bool) -> URL {
+        guard isActive else { return fallback }
+        return defaults.get(.palDebugSelectedEnvironments)?[clientID.rawValue]?.baseURL ?? fallback
     }
 }
