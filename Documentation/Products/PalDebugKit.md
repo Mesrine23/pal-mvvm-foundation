@@ -8,7 +8,7 @@
 
 - **Logs** — a live, searchable network inspector: method, URL, status, real timing, request and response headers with sensitive ones redacted, and whole bodies, including those of failed calls and file uploads. A `DebugInspectorInterceptor` (outermost) feeds an observable, capped ring-buffer store (session-only, never persisted).
 - **API switcher** — change the active environment at runtime; the next request resolves the new base URL with no client rebuild. App-defined `APIEnvironment`s, plus user-added custom entries.
-- **Mocks** — stub any captured call: tap it (body auto-seeded from the response), edit status/body, toggle it. Each call (method, path and query) is its own mock. A `MockInterceptor` short-circuits the chain; mocked exchanges still appear in Logs.
+- **Mocks** — stub any captured call: tap it (body auto-seeded from the response), edit status/body, toggle it. A mock's own switch works only while the tab's **Enable mocking** switch is on, and turning that off switches every mock off; they stay off when it's turned back on. Each call (method, path and query) is its own mock. A `MockInterceptor` short-circuits the chain; mocked exchanges still appear in Logs.
 
 ## Wiring (composition root)
 

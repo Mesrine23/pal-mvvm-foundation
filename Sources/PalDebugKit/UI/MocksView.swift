@@ -141,8 +141,15 @@ private struct MockEditorView: View {
                 Toggle("Mocked", isOn: $isMocked)
                     .disabled(!globalEnabled)
             } footer: {
-                if answersEveryQuery {
-                    Text("Saved by an earlier version, this mock answers every call of this path that has no mock of its own. Saving makes it answer only this call.")
+                if !globalEnabled || answersEveryQuery {
+                    VStack(alignment: .leading) {
+                        if !globalEnabled {
+                            Text("Turn on Enable mocking in the Mocks tab to switch this mock on. Its status and body save either way.")
+                        }
+                        if answersEveryQuery {
+                            Text("Saved by an earlier version, this mock answers every call of this path that has no mock of its own. Saving makes it answer only this call.")
+                        }
+                    }
                 }
             }
             Section("Status code") {
