@@ -3,8 +3,8 @@ import PalDesignSystem
 import PalPresentation
 
 /// The paginated posts list — the canonical pagination pattern: rows in the
-/// `ForEach`, the paging footer OUTSIDE it, `onAppear` of the footer triggering
-/// the next page.
+/// `ForEach`, the paging footer OUTSIDE it, the `onAppear` of the footer's spinner
+/// triggering the next page.
 struct PostsView: View {
 
     @State private var viewModel: PostsViewModel
@@ -48,7 +48,6 @@ struct PostsView: View {
                     // A fresh identity per page re-fires onAppear when a short
                     // page leaves the footer visible (it would otherwise fire once).
                     .id(posts.count)
-                    .onAppear { viewModel.loadMore() }
             }
         }
         .refreshable { await viewModel.refresh() }
@@ -61,6 +60,9 @@ struct PostsView: View {
         } else {
             ProgressView()
                 .frame(maxWidth: .infinity)
+                // On the spinner only: the error that replaces it isn't a load in
+                // flight, so its appearing would load again, and a fast failure loops.
+                .onAppear { viewModel.loadMore() }
         }
     }
 }

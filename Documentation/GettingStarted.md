@@ -246,7 +246,7 @@ final class DashboardViewModel {
 
 ### Paginated lists
 
-When the list arrives in pages, swap the `Loader` for a **`PagedLoader`** — the accumulated items drive the same `ViewState`, so the screen's `switch` is unchanged. The trigger is **the trailing footer row that sits outside the `ForEach`**, firing when it appears:
+When the list arrives in pages, swap the `Loader` for a **`PagedLoader`** — the accumulated items drive the same `ViewState`, so the screen's `switch` is unchanged. The trigger is **the spinner in the trailing footer row that sits outside the `ForEach`**, firing when it appears:
 
 ```swift
 @MainActor @Observable
@@ -266,16 +266,21 @@ final class PostsViewModel {
 List {
     ForEach(posts) { post in PostRow(post) }     // the rows
     if viewModel.posts.hasMore {                 // the paging footer — OUTSIDE the ForEach
-        ProgressView()
-            .frame(maxWidth: .infinity)
-            .id(posts.count)                     // fresh identity per page: re-fires onAppear
-            .onAppear { viewModel.loadMore() }   //   when a short page keeps it visible
+        if let error = viewModel.posts.loadMoreError {
+            SectionErrorView(error) { viewModel.loadMore() }   // retry on tap only
+        } else {
+            ProgressView()
+                .frame(maxWidth: .infinity)
+                .id(posts.count)                     // fresh identity per page: re-fires onAppear
+                .onAppear { viewModel.loadMore() }   //   when a short page keeps it visible
+        }
     }
 }
 ```
 
-- `loadMore()` is **self-deduping** — the eager `onAppear` can fire freely; it no-ops mid-flight, before the first page, and after the last.
-- A **failed load-more keeps the list**: render `posts.loadMoreError` in the footer (e.g. `SectionErrorView`) with retry = `loadMore()` again. Only first-page failures reach `ViewState.failed`.
+- `loadMore()` is **self-deduping** — the spinner's eager `onAppear` can fire freely; it no-ops mid-flight, before the first page, and after the last.
+- A **failed load-more keeps the list**: the footer swaps the spinner for `posts.loadMoreError` (here `SectionErrorView`), whose retry calls `loadMore()` again. Only first-page failures reach `ViewState.failed`.
+- **Keep `onAppear` on the spinner.** A failed load-more isn't in flight, so an `onAppear` on the whole footer would start the next one each time the error appears, and a load-more that fails at once (a mocked error, say) loops without pause.
 - The Example app's Posts tab is this pattern end-to-end. (`.onReachedBottom` in DesignSystem is a generic `ScrollView` geometry utility — in `List`/lazy stacks, the appearance-based footer above is the pattern.)
 
 ## 5. Navigation
