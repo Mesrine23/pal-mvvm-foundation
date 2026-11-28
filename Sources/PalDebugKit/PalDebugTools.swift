@@ -22,7 +22,7 @@ public final class PalDebugTools {
     public private(set) var isEnabled = false
 
     let logStore = NetworkLogStore()
-    let mockRegistry = MockRegistry()
+    let mockRegistry = MockRegistry(store: .standard)
     let environmentStore = EnvironmentStore(loadsSavedSelection: false)
 
     private init() {}

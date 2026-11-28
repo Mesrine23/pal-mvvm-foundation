@@ -42,7 +42,7 @@ import PalPersistence
 @Test func aMockedErrorKeepsItsBody() async throws {
     let store = NetworkLogStore()
     let defaults = UserDefaultsService(defaults: try #require(UserDefaults(suiteName: "pal.debug.tests.\(UUID().uuidString)")))
-    let registry = MockRegistry(defaults: defaults)
+    let registry = MockRegistry(defaults: defaults, store: temporaryMockStore())
     await registry.setGlobalEnabled(true)
     let mockedBody = Data(#"{"error":"mocked"}"#.utf8)
     await registry.upsert(MockRecord(method: "GET", path: "/users", isEnabled: true, statusCode: 422, body: mockedBody))

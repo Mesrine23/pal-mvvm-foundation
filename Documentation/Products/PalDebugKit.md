@@ -8,7 +8,7 @@
 
 - **Logs** — a live, searchable network inspector: method, URL, status, real timing, request and response headers with sensitive ones redacted, and whole bodies, including those of failed calls and file uploads. A `DebugInspectorInterceptor` (outermost) feeds an observable, capped ring-buffer store (session-only, never persisted).
 - **API switcher** — change the active environment at runtime; the next request resolves the new base URL with no client rebuild. App-defined `APIEnvironment`s, plus user-added custom entries.
-- **Mocks** — stub any captured call: tap it (body auto-seeded from the response), edit status/body, toggle it. A `MockInterceptor` short-circuits the chain; mocked exchanges still appear in Logs.
+- **Mocks** — stub any captured call: tap it (body auto-seeded from the response), edit status/body, toggle it. Each call (method, path and query) is its own mock. A `MockInterceptor` short-circuits the chain; mocked exchanges still appear in Logs.
 
 ## Wiring (composition root)
 
@@ -80,7 +80,8 @@ Full opt-out is absolute: an app that never links PalDebugKit has zero footprint
 ## Notes
 
 - **Custom tabs:** `present { /* your SwiftUI tabs */ }` appends app modules via a `@ViewBuilder` slot (no type-erased registry, no `AnyView`).
-- **Logs are session-only** (in-memory ring buffer); **mocks, custom environments, and the selected environment persist** via typed `DefaultsKey`.
+- **Logs are session-only** (in-memory ring buffer). **Custom environments, the selected environment and the "Enable mocking" switch persist** via typed `DefaultsKey`, and **mocks persist in a file of their own**, `PalDebugKit/mocks.json` in Application Support, apart from your app's `UserDefaults`, so a mock can hold a whole pasted body without weighing on your app's settings. Mocks that an earlier version saved in `UserDefaults` move to the file on first use; an earlier version doesn't read the file.
+- **Each call is its own mock:** method, path and query. Query items match in any order, each exactly as sent, percent-encoding included, so a query value that changes by itself (today's date) makes a new row, which the earlier row's mock doesn't answer. Scheme, host and port play no part, so a mock follows an environment switch to another host. A mock saved by an earlier version answers every call of its path that has no mock of its own, and its editor says so; saving it from a call makes it answer only that call.
 - `environmentChanges` hands out an **independent subscription per access** — observe from several tasks or resubscribe freely.
 - **Bodies are shown as sent and received**, with nothing masked: a login's password and its tokens are readable. JSON is re-indented from the original text, so keys keep their order and numbers their spelling; other text shows as is, images as images, and anything else as its type and size. A long body opens whole in a full-screen viewer with search, which breaks lines longer than 10,000 characters.
 - Logs keep the last 500 calls and up to 50 MB of bodies. Past 50 MB, the oldest calls keep their rows but lose their bodies, marked in the list. A call whose own bodies pass 50 MB keeps their first 50 MB, the response's first. A mock seeds from its call's response body as received, up to the first 20 KB (paste the rest if you need it); a dropped body, an image or any other binary body seeds an empty stub.

@@ -96,7 +96,7 @@ import PalPersistence
     await registry.setGlobalEnabled(false)
 
     #expect(await registry.all.allSatisfy { !$0.isEnabled })
-    #expect(await registry.enabledKeys().isEmpty)
+    #expect(await registry.mockedKeys(among: [MockKey(method: "GET", path: "/users", query: ""), MockKey(method: "POST", path: "/orders", query: "")]).isEmpty)
 }
 
 @Test func mockIsBypassedWhenGloballyDisabled() async throws {
@@ -253,14 +253,15 @@ import PalPersistence
 
 @Test func aReopenedRegistryKeepsTheSavedMocksThroughItsFirstChange() async throws {
     let defaults = try makeDefaults()
-    let earlier = MockRegistry(defaults: defaults)
+    let store = temporaryMockStore()
+    let earlier = MockRegistry(defaults: defaults, store: store)
     await earlier.setGlobalEnabled(true)
     await earlier.upsert(MockRecord(method: "GET", path: "/users", isEnabled: true, statusCode: 200, body: Data("saved".utf8)))
 
-    let reopened = MockRegistry(defaults: defaults)
+    let reopened = MockRegistry(defaults: defaults, store: store)
     await reopened.upsert(MockRecord(method: "GET", path: "/posts", statusCode: 200))
 
-    let again = MockRegistry(defaults: defaults)
+    let again = MockRegistry(defaults: defaults, store: store)
     #expect(await again.all.map(\.path) == ["/users", "/posts"])
     #expect(await again.isGlobalEnabled)
 }
@@ -297,7 +298,7 @@ private func transportRequest(method: String, url: String) throws -> TransportRe
 }
 
 private func makeRegistry() throws -> MockRegistry {
-    MockRegistry(defaults: try makeDefaults())
+    MockRegistry(defaults: try makeDefaults(), store: temporaryMockStore())
 }
 
 private func makeDefaults() throws -> UserDefaultsService {

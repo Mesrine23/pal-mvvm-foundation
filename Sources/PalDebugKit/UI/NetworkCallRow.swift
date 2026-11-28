@@ -14,7 +14,7 @@ struct NetworkCallRow: View {
                 .frame(width: 38, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.method).font(.caption.bold())
-                Text(entry.url).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                Text(entry.url).font(.caption2).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                 if entry.droppedBodyCount > 0 {
                     Text(entry.droppedBodyCount == 1 ? "Body dropped" : "Bodies dropped")
                         .font(.caption2)

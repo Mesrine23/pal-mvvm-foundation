@@ -3,7 +3,9 @@ import SwiftUI
 
 /// The Mocks tab: an always-visible search, a global enable toggle, then every
 /// executed call (each once, same row as Logs). Tapping a call opens its stub —
-/// mocked toggle, status code, body. Mocking is universal per (method, path).
+/// mocked toggle, status code, body. Each distinct call (method, path and query) is
+/// its own row with its own mock; a mock saved before mocks were per call opens from
+/// every row of its path.
 struct MocksView: View {
 
     let registry: MockRegistry
@@ -11,7 +13,7 @@ struct MocksView: View {
 
     @State private var globalEnabled = false
     @State private var calls: [NetworkLogEntry] = []
-    @State private var mockedKeys: Set<String> = []
+    @State private var mockedKeys: Set<MockKey> = []
     @State private var query = ""
 
     var body: some View {
@@ -32,8 +34,8 @@ struct MocksView: View {
                         MockEditorView(
                             registry: registry,
                             globalEnabled: globalEnabled,
-                            method: entry.method,
-                            path: path(of: entry),
+                            key: key(entry),
+                            title: title(of: entry),
                             seedStatus: entry.statusCode ?? 200,
                             seed: entry.responseBody
                         ) {
@@ -61,6 +63,7 @@ struct MocksView: View {
             await refreshMocked()
             for await snapshot in await logStore.stream() {
                 calls = dedup(snapshot)
+                await refreshMocked()
             }
         }
     }
@@ -78,7 +81,7 @@ struct MocksView: View {
     }
 
     private func dedup(_ snapshot: [NetworkLogEntry]) -> [NetworkLogEntry] {
-        var seen = Set<String>()
+        var seen = Set<MockKey>()
         var result: [NetworkLogEntry] = []
         for entry in snapshot.reversed() where seen.insert(key(entry)).inserted {
             result.append(entry)
@@ -88,23 +91,28 @@ struct MocksView: View {
 
     private func refreshMocked() async {
         globalEnabled = await registry.isGlobalEnabled
-        mockedKeys = await registry.enabledKeys()
+        mockedKeys = await registry.mockedKeys(among: calls.map(key))
     }
 
-    private func path(of entry: NetworkLogEntry) -> String {
-        URL(string: entry.url)?.path() ?? entry.url
+    private func key(_ entry: NetworkLogEntry) -> MockKey {
+        guard let url = URL(string: entry.url) else {
+            return MockKey(method: entry.method, path: entry.url, query: "")
+        }
+        return MockKey(method: entry.method, url: url)
     }
 
-    private func key(_ entry: NetworkLogEntry) -> String {
-        "\(entry.method.uppercased()) \(path(of: entry))"
+    private func title(of entry: NetworkLogEntry) -> String {
+        guard let url = URL(string: entry.url) else { return entry.url }
+        guard let query = url.query(), !query.isEmpty else { return url.path() }
+        return "\(url.path())?\(query)"
     }
 }
 
 private struct MockEditorView: View {
     let registry: MockRegistry
     let globalEnabled: Bool
-    let method: String
-    let path: String
+    let key: MockKey
+    let title: String
     let seed: NetworkLogBody?
     let onChange: () -> Void
 
@@ -112,14 +120,15 @@ private struct MockEditorView: View {
     @State private var statusCode: Int
     @State private var bodyText: String
     @State private var existingID: UUID?
+    @State private var answersEveryQuery = false
     @State private var didLoad = false
     @Environment(\.dismiss) private var dismiss
 
-    init(registry: MockRegistry, globalEnabled: Bool, method: String, path: String, seedStatus: Int, seed: NetworkLogBody?, onChange: @escaping () -> Void) {
+    init(registry: MockRegistry, globalEnabled: Bool, key: MockKey, title: String, seedStatus: Int, seed: NetworkLogBody?, onChange: @escaping () -> Void) {
         self.registry = registry
         self.globalEnabled = globalEnabled
-        self.method = method
-        self.path = path
+        self.key = key
+        self.title = title
         self.seed = seed
         self.onChange = onChange
         self._statusCode = State(initialValue: seedStatus)
@@ -128,8 +137,14 @@ private struct MockEditorView: View {
 
     var body: some View {
         Form {
-            Toggle("Mocked", isOn: $isMocked)
-                .disabled(!globalEnabled)
+            Section {
+                Toggle("Mocked", isOn: $isMocked)
+                    .disabled(!globalEnabled)
+            } footer: {
+                if answersEveryQuery {
+                    Text("Saved by an earlier version, this mock answers every call of this path that has no mock of its own. Saving makes it answer only this call.")
+                }
+            }
             Section("Status code") {
                 TextField("Status code", value: $statusCode, format: .number)
                     .keyboardType(.numberPad)
@@ -141,7 +156,7 @@ private struct MockEditorView: View {
                     .autocorrectionDisabled()
             }
         }
-        .navigationTitle(path)
+        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
@@ -151,11 +166,12 @@ private struct MockEditorView: View {
         .task {
             guard !didLoad else { return }
             didLoad = true
-            if let existing = await registry.mock(method: method, path: path) {
+            if let existing = await registry.mock(for: key) {
                 existingID = existing.id
                 isMocked = existing.isEnabled
                 statusCode = existing.statusCode
                 bodyText = String(decoding: existing.body, as: UTF8.self)
+                answersEveryQuery = existing.query == nil
             } else {
                 bodyText = seed?.seedText ?? ""
             }
@@ -165,8 +181,9 @@ private struct MockEditorView: View {
     private func save() async {
         await registry.upsert(MockRecord(
             id: existingID ?? UUID(),
-            method: method,
-            path: path,
+            method: key.method,
+            path: key.path,
+            query: key.query,
             isEnabled: isMocked,
             statusCode: statusCode,
             body: Data(bodyText.utf8)
