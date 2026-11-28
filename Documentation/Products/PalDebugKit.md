@@ -1,6 +1,6 @@
 # PalDebugKit
 
-> A shake-to-debug suite — network logs, environment switching, and response mocking — in an overlay above any app state. Dependencies: PalCore, PalNetworking, PalPersistence (not PalDesignSystem; the debug UI is self-contained). The one Pal product that touches UIKit (contained + gated `#if canImport(UIKit)`), since shake detection and above-everything overlay aren't expressible in pure SwiftUI.
+> A shake-to-debug suite — network logs, environment switching, and response mocking — in an overlay above any app state. Dependencies: PalCore, PalNetworking, PalPersistence (not PalDesignSystem; the debug UI is self-contained). Its UIKit is contained and gated `#if canImport(UIKit)`: shake detection and the above-everything overlay aren't expressible in pure SwiftUI, and the Logs body viewer and the mock body editor are UIKit text views, so a long body stays responsive and a typed one keeps its straight quotes.
 
 `import PalDebugKit`
 

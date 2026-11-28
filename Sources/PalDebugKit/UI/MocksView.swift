@@ -150,10 +150,8 @@ private struct MockEditorView: View {
                     .keyboardType(.numberPad)
             }
             Section("Body") {
-                TextEditor(text: $bodyText)
-                    .font(.caption.monospaced())
+                PlainTextEditor(text: $bodyText)
                     .frame(minHeight: 240)
-                    .autocorrectionDisabled()
             }
         }
         .navigationTitle(title)
