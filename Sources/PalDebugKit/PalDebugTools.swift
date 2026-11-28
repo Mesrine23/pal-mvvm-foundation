@@ -46,7 +46,8 @@ public final class PalDebugTools {
     }
 
     /// The network inspector — insert it **outermost** in the client's chain. It
-    /// records nothing until ``enable(environments:for:)`` runs.
+    /// records nothing until ``enable(environments:for:)`` runs. It keeps each call's
+    /// headers and whole bodies, with up to 50 MB of bodies for the whole log.
     public var inspectorInterceptor: any Interceptor {
         DebugInspectorInterceptor(store: logStore) { DebugKitActivation.shared.isActive }
     }

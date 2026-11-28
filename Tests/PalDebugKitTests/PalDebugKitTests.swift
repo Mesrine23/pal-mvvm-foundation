@@ -287,7 +287,7 @@ import PalPersistence
 // MARK: - Helpers
 
 private func entry(url: String) -> NetworkLogEntry {
-    NetworkLogEntry(method: "GET", url: url, requestHeaders: [:], statusCode: 200, duration: .zero, responseBodyPreview: nil, errorDescription: nil)
+    NetworkLogEntry(method: "GET", url: url, requestHeaders: [:], statusCode: 200, duration: .zero, errorDescription: nil)
 }
 
 private func transportRequest(method: String, url: String) throws -> TransportRequest {

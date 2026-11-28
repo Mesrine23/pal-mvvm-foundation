@@ -35,7 +35,7 @@ struct MocksView: View {
                             method: entry.method,
                             path: path(of: entry),
                             seedStatus: entry.statusCode ?? 200,
-                            seedBody: entry.responseBodyPreview ?? ""
+                            seed: entry.responseBody
                         ) {
                             Task { await refreshMocked() }
                         }
@@ -105,6 +105,7 @@ private struct MockEditorView: View {
     let globalEnabled: Bool
     let method: String
     let path: String
+    let seed: NetworkLogBody?
     let onChange: () -> Void
 
     @State private var isMocked = false
@@ -114,14 +115,15 @@ private struct MockEditorView: View {
     @State private var didLoad = false
     @Environment(\.dismiss) private var dismiss
 
-    init(registry: MockRegistry, globalEnabled: Bool, method: String, path: String, seedStatus: Int, seedBody: String, onChange: @escaping () -> Void) {
+    init(registry: MockRegistry, globalEnabled: Bool, method: String, path: String, seedStatus: Int, seed: NetworkLogBody?, onChange: @escaping () -> Void) {
         self.registry = registry
         self.globalEnabled = globalEnabled
         self.method = method
         self.path = path
+        self.seed = seed
         self.onChange = onChange
         self._statusCode = State(initialValue: seedStatus)
-        self._bodyText = State(initialValue: seedBody)
+        self._bodyText = State(initialValue: "")
     }
 
     var body: some View {
@@ -154,6 +156,8 @@ private struct MockEditorView: View {
                 isMocked = existing.isEnabled
                 statusCode = existing.statusCode
                 bodyText = String(decoding: existing.body, as: UTF8.self)
+            } else {
+                bodyText = seed?.seedText ?? ""
             }
         }
     }

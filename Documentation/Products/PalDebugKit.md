@@ -6,7 +6,7 @@
 
 ## What it gives you
 
-- **Logs** — a live, searchable network inspector: method, URL, status, real timing, redacted headers, body preview. A `DebugInspectorInterceptor` (outermost) feeds an observable, capped ring-buffer store (session-only, never persisted).
+- **Logs** — a live, searchable network inspector: method, URL, status, real timing, request and response headers with sensitive ones redacted, and whole bodies, including those of failed calls and file uploads. A `DebugInspectorInterceptor` (outermost) feeds an observable, capped ring-buffer store (session-only, never persisted).
 - **API switcher** — change the active environment at runtime; the next request resolves the new base URL with no client rebuild. App-defined `APIEnvironment`s, plus user-added custom entries.
 - **Mocks** — stub any captured call: tap it (body auto-seeded from the response), edit status/body, toggle it. A `MockInterceptor` short-circuits the chain; mocked exchanges still appear in Logs.
 
@@ -82,7 +82,8 @@ Full opt-out is absolute: an app that never links PalDebugKit has zero footprint
 - **Custom tabs:** `present { /* your SwiftUI tabs */ }` appends app modules via a `@ViewBuilder` slot (no type-erased registry, no `AnyView`).
 - **Logs are session-only** (in-memory ring buffer); **mocks, custom environments, and the selected environment persist** via typed `DefaultsKey`.
 - `environmentChanges` hands out an **independent subscription per access** — observe from several tasks or resubscribe freely.
-- Mock bodies seed from the captured **preview** (capped ~20 KB) — a very large response seeds a truncated stub; paste the full body if you need it.
+- **Bodies are shown as sent and received**, with nothing masked: a login's password and its tokens are readable. JSON is re-indented from the original text, so keys keep their order and numbers their spelling; other text shows as is, images as images, and anything else as its type and size. A long body opens whole in a full-screen viewer with search, which breaks lines longer than 10,000 characters.
+- Logs keep the last 500 calls and up to 50 MB of bodies. Past 50 MB, the oldest calls keep their rows but lose their bodies, marked in the list. A call whose own bodies pass 50 MB keeps their first 50 MB, the response's first. A mock seeds from its call's response body as received, up to the first 20 KB (paste the rest if you need it); a dropped body, an image or any other binary body seeds an empty stub.
 - Shake rides the UIKit responder chain — while a text field has the keyboard up, the shake may not reach the detector; dismiss the keyboard first.
 - The debug menu UI is developer-facing and intentionally **not localized** (unlike PalDesignSystem/PalPresentation).
 - **Fully-local apps: skip this product** — it is deliberately network-centric (the Logs/API/Mocks triad is its value). A small app-side `#if DEBUG` settings section covers local debug needs (seeding, state resets).
