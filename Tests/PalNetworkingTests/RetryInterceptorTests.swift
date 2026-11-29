@@ -242,4 +242,41 @@ struct RetryInterceptorTests {
         }
         #expect(await counter.attempts == 1)
     }
+
+    @Test("Each retry is reported once, with its number, the cap, the delay and the failure")
+    func eachRetryIsReported() async throws {
+        let counter = AttemptCounter()
+        let reports = OSAllocatedUnfairLock(initialState: [String]())
+        let retry = RetryInterceptor(maxRetries: 2, baseDelay: .milliseconds(1), shouldRetry: { $0.isRetriable }) { retry, cap, delay, request, failure in
+            reports.withLock { $0.append("\(retry)/\(cap) \(delay) \(request.urlRequest.url?.path() ?? "") \(failure)") }
+        }
+        let chain = InterceptorChain(interceptors: [retry], transport: alwaysFailing(counter, status: 503))
+
+        await #expect(throws: NetworkError.self) {
+            _ = try await chain.execute(makeRequest())
+        }
+
+        #expect(await counter.attempts == 3)
+        #expect(reports.withLock { $0 } == [
+            "1/2 0.001 seconds /retry unacceptableStatus(503, 0 body bytes, 0 headers)",
+            "2/2 0.002 seconds /retry unacceptableStatus(503, 0 body bytes, 0 headers)",
+        ])
+    }
+
+    @Test("A failure that isn't retried reports nothing")
+    func aFailureThatIsNotRetriedReportsNothing() async throws {
+        let counter = AttemptCounter()
+        let reports = OSAllocatedUnfairLock(initialState: 0)
+        let retry = RetryInterceptor(maxRetries: 2, baseDelay: .milliseconds(1), shouldRetry: { $0.isRetriable }) { _, _, _, _, _ in
+            reports.withLock { $0 += 1 }
+        }
+        let chain = InterceptorChain(interceptors: [retry], transport: alwaysFailing(counter, status: 400))
+
+        await #expect(throws: NetworkError.self) {
+            _ = try await chain.execute(makeRequest())
+        }
+
+        #expect(await counter.attempts == 1)
+        #expect(reports.withLock { $0 } == 0)
+    }
 }

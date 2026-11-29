@@ -125,7 +125,7 @@ final class AppContainer {
 
 **Partial failure** — optional topics typed `Result<Value, PresentableError>` inside the composite; View renders content or `SectionErrorView` per topic; critical call still throws.
 
-**Pagination** — `PagedLoader` accumulates pages into one `ViewState` (the screen's switch is unchanged). The trigger is the trailing footer row **outside the `ForEach`**, firing `loadMore()` on appearance — `.id(items.count)` re-arms it when a short page keeps it visible. A failed load-more keeps the list (footer retry); only first-page failures reach `ViewState.failed`. `.onReachedBottom` is a generic scroll utility, not the pagination trigger.
+**Pagination** — `PagedLoader` accumulates pages into one `ViewState` (the screen's switch is unchanged). The trigger is the spinner in the trailing footer row **outside the `ForEach`**, firing `loadMore()` on appearance — `.id(items.count)` re-arms it when a short page keeps it visible. A failed load-more keeps the list: its error replaces the spinner and retries on tap only, since a failed load-more isn't in flight and an error that fired `loadMore()` on appearance would loop on a fast failure. Only first-page failures reach `ViewState.failed`. `.onReachedBottom` is a generic scroll utility, not the pagination trigger.
 
 **Failure channels** — LOAD failures drive `ViewState.failed` (full error screen or banner over stale data); ACTION failures (screen keeps its data) drive `.appAlert`; ACTION **confirmations** ("Saved", "Scheduled") drive the non-blocking `.appToast`.
 

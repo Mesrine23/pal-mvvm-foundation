@@ -4,8 +4,8 @@ import PalNetworking
 import PalPersistence
 import os
 
-/// The production ``PalNetworking/TokenStore``: persists the auth token pair in
-/// the Keychain via ``PalPersistence/KeychainStorage``.
+/// The production `TokenStore`: persists the auth token pair in
+/// the Keychain via `KeychainStorage`.
 ///
 /// `TokenStore` is non-throwing by contract, so Keychain failures are logged
 /// (never with token values) and reads degrade to `nil`.
@@ -17,7 +17,7 @@ public struct KeychainTokenStore: TokenStore {
 
     /// Creates a Keychain-backed token store.
     /// - Parameters:
-    ///   - keychain: The Keychain access to use. Defaults to ``PalPersistence/KeychainService``.
+    ///   - keychain: The Keychain access to use. Defaults to `KeychainService`.
     ///   - key: Where tokens are stored. Defaults to ``PalPersistence/KeychainKey/authTokens``.
     public init(
         keychain: any KeychainStorage = KeychainService(),
@@ -55,7 +55,7 @@ public struct KeychainTokenStore: TokenStore {
 
 public extension KeychainKey where Value == AuthTokens {
 
-    /// The default storage location for ``PalNetworking/AuthTokens`` — override by
+    /// The default storage location for `AuthTokens` — override by
     /// passing a custom key to ``KeychainTokenStore``.
     static var authTokens: KeychainKey<AuthTokens> {
         KeychainKey(service: "pal.auth", account: "tokens")

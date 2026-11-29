@@ -11,7 +11,7 @@ struct LogsView: View {
     var body: some View {
         List {
             ForEach(filtered) { entry in
-                NavigationLink { LogDetailView(entry: entry) } label: { NetworkCallRow(entry: entry) }
+                NavigationLink { LogDetailView(entry: entry, bodyBudget: store.bodyBudget) } label: { NetworkCallRow(entry: entry) }
             }
         }
         .listStyle(.plain)
@@ -36,6 +36,7 @@ struct LogsView: View {
 
 private struct LogDetailView: View {
     let entry: NetworkLogEntry
+    let bodyBudget: Int
 
     var body: some View {
         List {
@@ -52,18 +53,10 @@ private struct LogDetailView: View {
                 }
             }
 
-            if !entry.requestHeaders.isEmpty {
-                Section("Request headers") {
-                    ForEach(entry.requestHeaders.sorted { $0.key < $1.key }, id: \.key) { key, value in
-                        LabeledContent(key, value: value)
-                    }
-                }
-            }
+            headerSection("Request headers", entry.requestHeaders)
 
-            if let requestBody = entry.requestBodyPreview {
-                Section("Request body") {
-                    bodyText(requestBody)
-                }
+            if let requestBody = entry.requestBody {
+                LogBodySection(title: "Request body", logBody: requestBody, bodyBudget: bodyBudget)
             }
 
             Section("Response") {
@@ -71,9 +64,12 @@ private struct LogDetailView: View {
                 if let error = entry.errorDescription {
                     LabeledContent("Error", value: error)
                 }
-                if let responseBody = entry.responseBodyPreview {
-                    bodyText(responseBody)
-                }
+            }
+
+            headerSection("Response headers", entry.responseHeaders)
+
+            if let responseBody = entry.responseBody {
+                LogBodySection(title: "Response body", logBody: responseBody, bodyBudget: bodyBudget)
             }
         }
         .navigationTitle("Request")
@@ -84,11 +80,15 @@ private struct LogDetailView: View {
         URLComponents(string: entry.url)?.queryItems ?? []
     }
 
-    private func bodyText(_ text: String) -> some View {
-        Text(text)
-            .font(.caption.monospaced())
-            .textSelection(.enabled)
-            .frame(maxWidth: .infinity, alignment: .leading)
+    @ViewBuilder
+    private func headerSection(_ title: String, _ headers: [String: String]) -> some View {
+        if !headers.isEmpty {
+            Section(title) {
+                ForEach(headers.sorted { $0.key < $1.key }, id: \.key) { key, value in
+                    LabeledContent(key, value: value)
+                }
+            }
+        }
     }
 }
 #endif

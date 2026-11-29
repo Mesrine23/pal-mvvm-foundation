@@ -21,10 +21,17 @@ import Foundation
 ///         posts = PagedLoader { page in try await fetchPosts.execute(page: page ?? 1) }
 ///     }
 /// }
-/// // The trailing row sits OUTSIDE the ForEach and triggers the next page:
+/// // The trailing row sits OUTSIDE the ForEach, and its spinner triggers the next page;
+/// // a failed load-more's error retries on tap only:
 /// // List {
 /// //     ForEach(items) { PostRow($0) }
-/// //     if viewModel.posts.hasMore { PagingFooter().onAppear { viewModel.posts.loadMore() } }
+/// //     if viewModel.posts.hasMore {
+/// //         if let error = viewModel.posts.loadMoreError {
+/// //             SectionErrorView(error) { viewModel.posts.loadMore() }
+/// //         } else {
+/// //             ProgressView().onAppear { viewModel.posts.loadMore() }
+/// //         }
+/// //     }
 /// // }
 /// ```
 @MainActor
@@ -35,7 +42,7 @@ public final class PagedLoader<Item: Sendable, Cursor: Sendable> {
     /// four states as a ``Loader``. Read-only externally.
     public private(set) var state: ViewState<[Item]> = .idle
 
-    /// Whether a next-page fetch is in flight — drives the footer spinner.
+    /// Whether a next-page fetch is in flight.
     public private(set) var isLoadingMore = false
 
     /// Whether another page exists. `false` after a page returns `nextCursor: nil`;
@@ -86,9 +93,11 @@ public final class PagedLoader<Item: Sendable, Cursor: Sendable> {
     }
 
     /// Fetches the next page and appends it. Fire-and-forget — trigger it from
-    /// the appearance of the trailing footer row. No-ops while the first page or
-    /// another load-more is in flight, before the first page has loaded, and
-    /// after the last page.
+    /// the appearance of the footer's spinner, and from the retry of a failed
+    /// load-more. No-ops while the first page or another load-more is in flight,
+    /// before the first page has loaded, and after the last page. A failed
+    /// load-more isn't in flight, so calling this when its error appears starts
+    /// the next one at once, and a load-more that fails at once loops.
     public func loadMore() {
         guard let current = beginLoadMore() else { return }
         let cursor = nextCursor

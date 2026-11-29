@@ -7,7 +7,7 @@
 ## What it gives you
 
 - **`KeychainService`** — throwing, typed Keychain access for secrets.
-- **`UserDefaultsService`** — plist-native key/value storage over `.standard` or any suite: `UserDefaultsService(defaults: UserDefaults = .standard)`. It conforms to `DefaultsStorage`, the protocol to depend on when a fake should stand in.
+- **`UserDefaultsService`** — key/value storage over `.standard` or any suite: `UserDefaultsService(defaults: UserDefaults = .standard)`. `String`, `Int`, `Double`, `Float`, `Bool`, `Date` and `Data` are stored as property-list values, and so are arrays and `String`-keyed dictionaries of them, nested to any depth. Anything else — an enum, a `URL`, a struct, a `Set` — is stored as JSON data, and reads accept either form. It conforms to `DefaultsStorage`, the protocol to depend on when a fake should stand in.
 - **Typed keys** — `KeychainKey<Value>` / `DefaultsKey<Value>` / `CacheKey<Value>`: the value type travels with the key, so reads and writes are compile-time checked. Initializers: `DefaultsKey(_ name: String, default: Value? = nil)` · `KeychainKey(service: String, account: String, accessibility: KeychainAccessibility = .afterFirstUnlock)` · `CacheKey(_ name: String, ttl: Duration)`.
 - **`MemoryCache`** — an actor with passive per-key TTL; **memory-only by policy** (nothing survives an app launch).
 
@@ -34,7 +34,7 @@ extension CacheKey where Value == [User] {
 ```swift
 import PalPersistence
 
-// UserDefaults — non-throwing, plist-native types stored directly
+// UserDefaults — non-throwing; property-list values stored directly, anything else as JSON
 let defaults = UserDefaultsService()
 defaults.set(true, for: .hasSeenOnboarding)
 let seen = defaults.get(.hasSeenOnboarding) ?? false   // default applies when unset
@@ -80,7 +80,7 @@ func getUsers(forceRefresh: Bool = false) async throws -> [User] {
 ## Notes
 
 - **A key declared with `default:` never reads as `nil`** — `get` returns the default when nothing is stored, so it can't tell "never set" from "set to the default". When absence itself matters (a first-run gate, a preference that may only sync once the user chose it), declare the key **without** a default and treat `nil` as unset.
-- **`DefaultsKey.name` is public** — the raw key string, for code that must address the same entry outside `UserDefaultsService` (`@AppStorage`, mirroring to `NSUbiquitousKeyValueStore`).
+- **`DefaultsKey.name` is public** — the raw key string, for code that must address the same entry outside `UserDefaultsService` (`@AppStorage`, mirroring to `NSUbiquitousKeyValueStore`). `@AppStorage` can share an entry for `String`, `Int`, `Double`, `Bool` and `Data`. An enum or a `URL` is stored as JSON, which `@AppStorage` reads as unset.
 - **`MemoryCache` is memory-only by design** — no disk persistence, no stale sensitive data on disk, no cross-launch surprises. Pairs with `ViewState.loading(previous:)` for stale-while-revalidate.
 - **Passive TTL** — expiry is evaluated on `get` (delete-on-read). No sweepers, no timers, lifecycle-immune.
 - `KeychainKey` sets `kSecAttrAccessible` explicitly (default `.afterFirstUnlock`, configurable via `KeychainAccessibility`).

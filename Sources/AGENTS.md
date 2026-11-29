@@ -34,7 +34,7 @@ Each product owns `Sources/<Target>/<Target>.docc`. **Adding a public symbol mea
 ## Platform & framework boundaries
 
 - **PalCore is Foundation-only** — no SwiftUI, no UIKit, no StoreKit.
-- UIKit appears only behind `#if canImport(UIKit)`, in PalDebugKit (shake detection + the above-everything overlay window), PalNotifications, and PalWeb. Adding UIKit to another product needs owner approval.
+- UIKit appears only behind `#if canImport(UIKit)`, in PalDebugKit (shake detection, the above-everything overlay window, and the text views of the Logs body viewer and the mock body editor), PalDesignSystem (`hideKeyboard()` and the system theme's colors), PalNotifications, and PalWeb. Adding UIKit to another product needs owner approval.
 - The macOS 14 platform floor in `Package.swift` exists only so the host can build and test; products target iOS.
 
 ## Required-reason APIs

@@ -13,11 +13,23 @@ final class EnvironmentStore {
 
     @ObservationIgnored private let defaults: UserDefaultsService
     @ObservationIgnored private var observers: [UUID: AsyncStream<EnvironmentChanged>.Continuation] = [:]
+    @ObservationIgnored private var hasLoadedSavedSelection = false
 
-    init(defaults: UserDefaultsService = UserDefaultsService()) {
+    /// - Parameter loadsSavedSelection: Whether to read the persisted selection
+    ///   now; with `false`, it's read at `loadSavedSelection()`.
+    init(defaults: UserDefaultsService = UserDefaultsService(), loadsSavedSelection: Bool = true) {
         self.defaults = defaults
+        if loadsSavedSelection {
+            loadSavedSelection()
+        }
+    }
+
+    /// Reads the persisted selection, once.
+    func loadSavedSelection() {
+        guard !hasLoadedSavedSelection else { return }
+        hasLoadedSavedSelection = true
         let rawSelected = defaults.get(.palDebugSelectedEnvironments) ?? [:]
-        self.selected = rawSelected.reduce(into: [:]) { $0[ClientID($1.key)] = $1.value }
+        selected = rawSelected.reduce(into: [:]) { $0[ClientID($1.key)] = $1.value }
     }
 
     /// A live stream of environment switches. Every call returns an **independent

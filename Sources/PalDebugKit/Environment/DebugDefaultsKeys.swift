@@ -15,8 +15,11 @@ extension DefaultsKey where Value == [String: [APIEnvironment]] {
 }
 
 extension DefaultsKey where Value == [MockRecord] {
+    /// Where mocks were saved before they had a file of their own (`MockFileStore`). The
+    /// registry moves what it finds here into the file on first use, then deletes the key.
+    /// It has no default, so a read returns `nil` when nothing is left to move.
     static var palDebugMocks: DefaultsKey<[MockRecord]> {
-        DefaultsKey("pal.debug.mocks", default: [])
+        DefaultsKey("pal.debug.mocks")
     }
 }
 

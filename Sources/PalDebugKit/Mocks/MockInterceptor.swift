@@ -3,6 +3,7 @@ import PalNetworking
 
 /// Short-circuits the chain with a stubbed response when an enabled mock matches.
 /// Placed inside the inspector, so mocked exchanges still appear in the Logs tab.
+/// While `isActive` is false, calls pass through unanswered.
 ///
 /// It validates the mock's status **itself** — non-2xx throws `.unacceptableStatus`
 /// (it sits above the transport's validation) — so a custom status works uniformly
@@ -10,12 +11,17 @@ import PalNetworking
 struct MockInterceptor: Interceptor {
 
     private let registry: MockRegistry
+    private let isActive: @Sendable () -> Bool
 
-    init(registry: MockRegistry) {
+    init(registry: MockRegistry, isActive: @escaping @Sendable () -> Bool = { true }) {
         self.registry = registry
+        self.isActive = isActive
     }
 
     func intercept(_ request: TransportRequest, next: Next) async throws(NetworkError) -> NetworkResponse {
+        guard isActive() else {
+            return try await next(request)
+        }
         let method = request.urlRequest.httpMethod ?? "GET"
         guard let mock = await registry.match(method: method, url: request.urlRequest.url) else {
             return try await next(request)
