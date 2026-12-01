@@ -10,7 +10,7 @@ paths:
 
 ## Never drop the `macos-15` edge
 
-`build-and-test` (`macos-15`, Xcode 16 / Swift 6.1) is the **consumer floor**, and it is the job that catches what local development cannot: newer SDKs concurrency-annotate system frameworks, so a wrapper that compiles on the latest Xcode can fail there. `build-and-test-latest` (`macos-26`) is the forward-looking edge. Both, always. Removing the floor edge silently ships breakage to every adopter on that toolchain.
+`build-and-test` (`macos-15`, Xcode 16 / Swift 6.1) is the **consumer floor**, and it is the job that catches what local development cannot: newer SDKs concurrency-annotate system frameworks, so a wrapper that compiles on the latest Xcode can fail there. It builds the package twice, for the host Mac and for the iOS simulator, because the host build compiles out `#if canImport(UIKit)` code: never drop the iOS build, or the UIKit-only wrappers stop being compiled on the floor. `build-and-test-latest` (`macos-26`) is the forward-looking edge. Both, always. Removing the floor edge silently ships breakage to every adopter on that toolchain.
 
 ## `api-stability` semantics are deliberate
 
