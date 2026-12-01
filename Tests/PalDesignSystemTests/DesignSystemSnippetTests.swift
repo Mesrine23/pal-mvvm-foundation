@@ -46,6 +46,22 @@ struct DesignSystemSnippetTests {
         _ = Text("screen").appToast(toast, dismissActionTitle: "Close")
     }
 
+    @Test("Alert style snippet compiles in both styles")
+    func alertStyleSnippetCompiles() {
+        let alert = Binding<AppAlert?>(get: { nil }, set: { _ in })
+        _ = Text("screen").appAlert(alert)
+        _ = Text("screen").appAlert(alert, style: .system)
+        _ = Text("screen").appAlert(alert, style: .themed)
+        #expect(AppAlertStyle.system != AppAlertStyle.themed)
+    }
+
+    @Test("The system style maps each button role onto SwiftUI's")
+    func systemStyleMapsRoles() {
+        #expect(AlertAction.Role.standard.buttonRole == nil)
+        #expect(AlertAction.Role.destructive.buttonRole == .destructive)
+        #expect(AlertAction.Role.cancel.buttonRole == .cancel)
+    }
+
     @Test("Hex colors parse the documented shapes and reject the rest")
     func hexColorsParse() {
         _ = Color(hex: 0xF3F1EC)

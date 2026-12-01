@@ -36,4 +36,5 @@ For the narrative guide, see the repository's `Documentation/Products/PalDesignS
 
 - ``AppAlert``
 - ``AlertAction``
+- ``AppAlertStyle``
 - ``AppToast``

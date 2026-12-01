@@ -21,7 +21,7 @@ import PalPresentation
 /// ```
 public struct AppAlert: Identifiable, Sendable {
 
-    /// The alert's semantic flavor, driving its icon and accent.
+    /// The alert's semantic flavor, driving its icon and accent in the themed card.
     public enum Kind: Sendable {
 
         /// Neutral information.
