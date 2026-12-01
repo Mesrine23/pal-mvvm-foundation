@@ -84,7 +84,7 @@ let package = Package(
         ),
         .testTarget(
             name: "PalDebugKitTests",
-            dependencies: ["PalDebugKit"]
+            dependencies: ["PalDebugKit", "PalNetworking", "PalPersistence"]
         ),
         .testTarget(
             name: "LocalizationTests",

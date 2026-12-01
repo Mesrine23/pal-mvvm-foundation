@@ -7,7 +7,7 @@ public typealias Next = @Sendable (TransportRequest) async throws(NetworkError) 
 ///
 /// Interceptors are HTTP-level — they see raw bytes; typed decoding happens in
 /// the client after the chain. Recommended order, outermost first:
-/// inspector → mock → ``LoggingInterceptor`` → ``RetryInterceptor`` → ``AuthInterceptor``.
+/// inspector → mock → ``LoggingInterceptor`` → ``RetryInterceptor`` → ``AuthInterceptor`` → capture.
 public protocol Interceptor: Sendable {
 
     /// Handles the request, delegating downstream via `next` as needed.

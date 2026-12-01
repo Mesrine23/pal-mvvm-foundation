@@ -16,6 +16,7 @@ actor NetworkLogStore {
     private var entries: [NetworkLogEntry] = []
     private var keptBodyBytes = 0
     private var observers: [UUID: AsyncStream<[NetworkLogEntry]>.Continuation] = [:]
+    private var notes: [UUID: ExchangeNotes] = [:]
 
     init(cap: Int = 500, bodyBudget: Int = NetworkLogStore.defaultBodyBudget) {
         self.cap = cap
@@ -40,6 +41,30 @@ actor NetworkLogStore {
         }
         broadcast()
     }
+
+    /// Notes the request headers a tagged call reached the transport with, replacing an
+    /// earlier attempt's.
+    func noteSentHeaders(_ headers: [String: String], for tag: UUID) {
+        notes[tag, default: ExchangeNotes()].sentHeaders = headers
+    }
+
+    /// Notes that a mock answered a tagged call.
+    func noteMocked(for tag: UUID) {
+        notes[tag, default: ExchangeNotes()].wasMocked = true
+    }
+
+    /// Appends the inspector's entry for a tagged call, with what was noted for it.
+    func record(_ entry: NetworkLogEntry, tag: UUID) {
+        var entry = entry
+        if let noted = notes.removeValue(forKey: tag) {
+            entry.sentHeaders = noted.sentHeaders
+            entry.wasMocked = noted.wasMocked
+        }
+        record(entry)
+    }
+
+    /// The tagged calls with notes not yet recorded.
+    var notedCallCount: Int { notes.count }
 
     /// All buffered entries, oldest first.
     var all: [NetworkLogEntry] { entries }
@@ -92,6 +117,11 @@ actor NetworkLogStore {
 
     private static func keptBytes(of entry: NetworkLogEntry) -> Int {
         (entry.requestBody?.data?.count ?? 0) + (entry.responseBody?.data?.count ?? 0)
+    }
+
+    private struct ExchangeNotes {
+        var sentHeaders: [String: String]?
+        var wasMocked = false
     }
 
     private func removeObserver(_ id: UUID) {

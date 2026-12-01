@@ -10,8 +10,9 @@ import SwiftUI
 /// Activation is **runtime + default-OFF**: nothing happens until ``enable(environments:for:)``
 /// is called (the consumer app does this behind its own `DEBUGKIT` compilation flag).
 /// Insert ``inspectorInterceptor`` and ``mockInterceptor`` outermost in the client's
-/// chain; route the client's `baseURLProvider` through ``EnvironmentResolver``; observe
-/// ``environmentChanges`` to run your reset on a switch; and present via ``present()``.
+/// chain and ``outgoingRequestInterceptor`` innermost; route the client's
+/// `baseURLProvider` through ``EnvironmentResolver``; observe ``environmentChanges``
+/// to run your reset on a switch; and present via ``present()``.
 @MainActor
 public final class PalDebugTools {
 
@@ -47,7 +48,9 @@ public final class PalDebugTools {
 
     /// The network inspector — insert it **outermost** in the client's chain. It
     /// records nothing until ``enable(environments:for:)`` runs. It keeps each call's
-    /// headers and whole bodies, with up to 50 MB of bodies for the whole log.
+    /// headers and whole bodies, with up to 50 MB of bodies for the whole log. It sees
+    /// the request headers a call starts with; with ``outgoingRequestInterceptor``
+    /// innermost, Logs show them as sent.
     public var inspectorInterceptor: any Interceptor {
         DebugInspectorInterceptor(store: logStore) { DebugKitActivation.shared.isActive }
     }
@@ -55,7 +58,17 @@ public final class PalDebugTools {
     /// The response mocker — insert it just inside the inspector. It answers
     /// nothing until ``enable(environments:for:)`` runs.
     public var mockInterceptor: any Interceptor {
-        MockInterceptor(registry: mockRegistry) { DebugKitActivation.shared.isActive }
+        MockInterceptor(registry: mockRegistry, logStore: logStore) { DebugKitActivation.shared.isActive }
+    }
+
+    /// The outgoing-request capture — insert it **innermost**, after `AuthInterceptor`,
+    /// so Logs show each call's request headers as sent: with the token and whatever
+    /// your own interceptors add, redacted as the inspector redacts. A retried or
+    /// refreshed call shows its last attempt's. It finds its call through
+    /// ``inspectorInterceptor``, so without that interceptor around it, it does nothing,
+    /// and it does nothing until ``enable(environments:for:)`` runs.
+    public var outgoingRequestInterceptor: any Interceptor {
+        OutgoingRequestCapture(store: logStore) { DebugKitActivation.shared.isActive }
     }
 
     /// Emits whenever the active environment changes; observe it to run your reset.

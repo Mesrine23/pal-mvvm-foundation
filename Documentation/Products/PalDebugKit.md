@@ -6,7 +6,7 @@
 
 ## What it gives you
 
-- **Logs** — a live, searchable network inspector: method, URL, status, real timing, request and response headers with sensitive ones redacted, and whole bodies, including those of failed calls and file uploads. A `DebugInspectorInterceptor` (outermost) feeds an observable, capped ring-buffer store (session-only, never persisted).
+- **Logs** — a live, searchable network inspector: method, URL, status, real timing, request and response headers with sensitive ones redacted, and whole bodies, including those of failed calls and file uploads. A `DebugInspectorInterceptor` (outermost) feeds an observable, capped ring-buffer store (session-only, never persisted), and an optional capture (innermost) shows each call's request headers as sent.
 - **API switcher** — change the active environment at runtime; the next request resolves the new base URL with no client rebuild. App-defined `APIEnvironment`s, plus user-added custom entries.
 - **Mocks** — stub any captured call: tap it (body auto-seeded from the response), edit status/body, toggle it. A mock's own switch works only while the tab's **Enable mocking** switch is on, and turning that off switches every mock off; they stay off when it's turned back on. Each call (method, path and query) is its own mock. A `MockInterceptor` short-circuits the chain; mocked exchanges still appear in Logs.
 
@@ -24,6 +24,7 @@ let interceptors: [any Interceptor] = [
     PalDebugTools.shared.inspectorInterceptor,   // outermost
     PalDebugTools.shared.mockInterceptor,
     LoggingInterceptor(), RetryInterceptor(), AuthInterceptor(tokenProvider: tokenProvider),
+    PalDebugTools.shared.outgoingRequestInterceptor,   // innermost
 ]
 let client = HTTPClient(
     baseURLProvider: { EnvironmentResolver.baseURL(for: .default, default: prodURL) },
@@ -37,9 +38,11 @@ let client = HTTPClient(
 #endif
 ```
 
-Order is **inspector → mock → Logging → Retry → Auth → transport**, so mocked calls are logged for free and the inspector times each exchange from its start. It records the exchange when it finishes, so a call still in flight isn't in Logs yet. A call that `RetryInterceptor` retried is one row, timed across every attempt: the attempts are in the system log, one `.debug` line per retry. A call `AuthInterceptor` retried after a refresh is one row too, next to the refresh's own row.
+Order is **inspector → mock → Logging → Retry → Auth → capture → transport**, so mocked calls are logged for free, the inspector times each exchange from its start, and the capture sees each call's request headers as sent, with the token and whatever your own interceptors add. The inspector records the exchange when it finishes, so a call still in flight isn't in Logs yet. A call that `RetryInterceptor` retried is one row, timed across every attempt, with the last attempt's headers: the attempts are in the system log, one `.debug` line per retry. A call `AuthInterceptor` retried after a refresh is one row too, next to the refresh's own row.
 
-`tokenProvider` comes from PalNetworking's [auth wiring](PalNetworking.md#auth-refresh-single-flight). Build the client your refresher uses on the same `baseURLProvider`, with the inspector and mock interceptors but no `AuthInterceptor`, so an environment switch moves login and refresh too, and Logs show them.
+The capture is optional: without it, Logs show a call's request headers as it entered the chain, before the interceptors inside the inspector add theirs, and the detail says which you're seeing. It finds its call through a tag the inspector puts in the request's options, which never reach the server, so without the inspector around it, it does nothing, and a call whose `options` one of your interceptors replaces keeps its headers as it entered. A mocked call is never sent: its detail says so, with its headers as it entered.
+
+`tokenProvider` comes from PalNetworking's [auth wiring](PalNetworking.md#auth-refresh-single-flight). Build the client your refresher uses on the same `baseURLProvider`, with the inspector, mock and capture interceptors but no `AuthInterceptor`, so an environment switch moves login and refresh too, and Logs show them.
 
 ## Presenting + reacting to switches
 
