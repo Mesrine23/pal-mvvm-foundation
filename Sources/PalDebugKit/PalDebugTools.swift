@@ -84,7 +84,13 @@ public final class PalDebugTools {
         present { EmptyView() }
     }
 
-    /// Presents the debug menu with extra app-supplied tabs appended.
+    /// Presents the debug menu with app-supplied tabs after Logs, API and Mocks.
+    ///
+    /// Wrap each tab in a ``DebugTab`` to give it the built-in tabs' title, Done button
+    /// and tab-bar item. The tabs go with each call, so present the menu from one
+    /// function that every trigger calls, the shake and a debug button alike. The menu
+    /// runs in a window of its own: environment values set on your root view don't
+    /// reach the tabs.
     public func present<ExtraTabs: View>(@ViewBuilder extraTabs: @escaping () -> ExtraTabs) {
         guard isEnabled else { return }
         window.present(
@@ -92,7 +98,6 @@ public final class PalDebugTools {
                 logStore: logStore,
                 mockRegistry: mockRegistry,
                 environmentStore: environmentStore,
-                onClose: { [weak self] in self?.dismiss() },
                 extraTabs: extraTabs
             )
         )

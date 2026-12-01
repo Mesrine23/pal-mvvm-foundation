@@ -72,6 +72,26 @@ In the simulator, Xcode 27's Device Hub sends a shake from **Controls → Shake*
 
 The base URL resolves per request through `EnvironmentResolver` (synchronous, off the main actor); selecting a new environment persists it and broadcasts `environmentChanges`. **In-flight cancellation is app-owned** — your reset on the event tears down the work; the client stays immutable.
 
+## Custom tabs
+
+`present`'s `@ViewBuilder` slot appends your own tabs after Logs, API and Mocks (no type-erased registry, no `AnyView`). Wrap each in a `DebugTab`, which gives it the built-in tabs' title, Done button and tab-bar item:
+
+```swift
+#if DEBUGKIT
+@MainActor func presentDebugMenu(session: SessionDebugModel) {
+    PalDebugTools.shared.present {
+        DebugTab("Session", systemImage: "key") {
+            SessionDebugView(model: session)
+        }
+    }
+}
+#endif
+```
+
+- **Pass what a tab needs through its initializer.** The menu runs in a window of its own, so environment values your root view sets don't reach its tabs.
+- **Call one function from every trigger.** Tabs go with each `present` call, and `enable(…)` takes none, so the shake and your debug button both call `presentDebugMenu(session:)`; a trigger that calls `present()` opens the menu without your tabs.
+- A tab without `DebugTab` gets no title, Done button or tab-bar item. `PalDebugTools.shared.dismiss()` closes the menu from anywhere.
+
 ## Gating (default-OFF, triple fenced)
 
 1. **Runtime switch** — nothing in DebugKit acts until `enable(…)` runs in the launch: the inspector records nothing, mocks answer nothing, `EnvironmentResolver` returns your default URL, saved mocks and environments stay unread, and `present()` is inert. Call it before the client's first request. A build that wires DebugKit but never calls `enable(…)` gets none of it, even on a device where a debug build saved mocks or an environment.
@@ -82,7 +102,6 @@ Full opt-out is absolute: an app that never links PalDebugKit has zero footprint
 
 ## Notes
 
-- **Custom tabs:** `present { /* your SwiftUI tabs */ }` appends app modules via a `@ViewBuilder` slot (no type-erased registry, no `AnyView`).
 - **Logs are session-only** (in-memory ring buffer). **Custom environments, the selected environment and the "Enable mocking" switch persist** via typed `DefaultsKey`, and **mocks persist in a file of their own**, `PalDebugKit/mocks.json` in Application Support, apart from your app's `UserDefaults`, so a mock can hold a whole pasted body without weighing on your app's settings. Mocks that an earlier version saved in `UserDefaults` move to the file on first use; an earlier version doesn't read the file.
 - **Each call is its own mock:** method, path and query. Query items match in any order, each exactly as sent, percent-encoding included, so a query value that changes by itself (today's date) makes a new row, which the earlier row's mock doesn't answer. Scheme, host and port play no part, so a mock follows an environment switch to another host. A mock saved by an earlier version answers every call of its path that has no mock of its own, and its editor says so; saving it from a call makes it answer only that call.
 - `environmentChanges` hands out an **independent subscription per access** — observe from several tasks or resubscribe freely.
