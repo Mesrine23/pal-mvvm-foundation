@@ -9,13 +9,13 @@
 - **`Theme`** — a deliberate **minimal bridge**: semantic colors, typography, spacing, radii, shadows. Opt-in via `@Environment(\.theme)`, defaulting to `Theme.system` (works with zero setup).
 - **`.textStyle(_:)`** — apply a `TextStyleToken` from the theme (sugar, never a gate; raw SwiftUI styling always available).
 - **State components** — `ErrorView`, `SectionErrorView`, `EmptyStateView`, `LoadingView`.
-- **`.appAlert(...)`** — themed alert chrome driven by an `AppAlert` value (+ a custom-content overload).
+- **`.appAlert(...)`** — alerts driven by an `AppAlert` value, in Pal's themed card or, per call, the system alert (`style: .system`) (+ a custom-content overload).
 - **`.appToast(...)`** — transient, non-blocking confirmations driven by an `AppToast` value (auto-dismiss, swipe to dismiss).
 - **Skeleton loading** — `.skeleton(when:)` and `.shimmering(active:)` for the first-load placeholder state.
 - **Scroll observation** — `.onScrollOffsetChange(perform:)` and `.onReachedBottom(threshold:perform:)` over a `.scrollObservationTarget()` content marker.
 - **Utilities** — `hideKeyboard()`, `onFirstAppear { }`, `.shadow(_ token:)`.
 
-Localized en + el; components accept optional custom strings.
+Localized en + el. The components' own labels each have an override: `retryTitle:` on `ErrorView` and `SectionErrorView`, and `dismissActionTitle:` on `.appToast`. Alerts show the text you build into `AppAlert`; `AppAlert.error(_:)`'s OK button and `AlertAction.cancel()` are shortcuts in Pal's words, which you skip by building your own. The one text you can't replace is `PresentableError.generic`, the fallback for an error with no mapping, so map every error you throw to keep your own wording ([PalPresentation](PalPresentation.md)).
 
 ## Theming
 
@@ -57,6 +57,7 @@ Apply `.textStyle` **last** (it returns `some View`, not `Text`). And note: **ev
 ```swift
 ErrorView(error) { viewModel.refresh() }       // full-screen PresentableError + Retry
 SectionErrorView(error) { viewModel.reload() } // inline per-topic failure
+ErrorView(error, retryTitle: String(localized: .usersRetry)) { viewModel.refresh() } // your own Retry label
 EmptyStateView(
     systemImage: "person.slash",
     title: String(localized: .usersEmptyTitle),
@@ -130,9 +131,24 @@ alert = .error(presentableError)
 
 Declare case-specific alerts as static factories on `AppAlert`. For bespoke content, use the overload `.appAlert($item) { item in CustomContent(item) }` — the foundation owns the chrome (dim, card, animation, dismiss).
 
+**The system alert, per call.** An app limited to system components passes `style: .system`:
+
+```swift
+someView
+    .appAlert($alert, style: .system)   // SwiftUI's own alert; .themed is the card
+```
+
+It shows the same `AppAlert` as SwiftUI's alert: the title, the message and the buttons, with `.destructive` and `.cancel` mapped to SwiftUI's button roles, and no icon or tint for the kind. The custom-content overload has no system style, since a system alert can't host custom content. Where the two styles differ:
+
+- **Button order:** the card puts the secondary button first and the primary last; the system alert keeps the listed order, primary first, except that iOS moves a `.cancel` button to the leading side.
+- **A new value while one shows:** the card swaps to it. A system alert can't change while it's on screen, so the new value isn't shown, and dismissing the first clears it.
+- **A tap outside** closes the card, running no action; the system alert ignores it.
+
+In both styles, an alert set from inside another alert's button is dropped: the button closes its alert after running, which clears the new value too.
+
 **The ViewModel owns the alert/toast state** (`var alert: AppAlert?`), and importing PalDesignSystem for that is the blessed shape — layer rule 10 sanctions it explicitly. The purist alternative (VM exposes `PresentableError?`, the View maps it) remains valid but is not required.
 
-**Known limitation:** a root-level overlay does not render above an active `.sheet` — apply `.appAlert` per presentation context.
+**Known limitation:** apply `.appAlert` per presentation context. Behind an active `.sheet`, a root-level card doesn't render above the sheet, and a system alert closes the sheet to show itself.
 
 ## Toasts (non-blocking confirmations)
 
@@ -149,6 +165,7 @@ toast = AppToast(kind: .success, title: String(localized: .editorSaved))
 ```
 
 - Auto-dismisses after `duration`; swipe down (or the accessibility "Dismiss" action) dismisses early; presenting a new value replaces the current one.
+- `.appToast($toast, dismissActionTitle: String(localized: .toastDismiss))` names that accessibility action in your own words.
 - Themed by tokens (surface card, semantic tint per `kind`, elevation shadow) — no configuration needed.
 - Declare app toasts as static factories on `AppToast`, like alerts.
 - Same placement caveat as `.appAlert`: apply per presentation context — a root-level overlay does not render above an active `.sheet`.

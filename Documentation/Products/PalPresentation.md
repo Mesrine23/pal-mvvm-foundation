@@ -81,7 +81,7 @@ That's the placement when your Domain links nothing. Three details the compiler 
 
 When the error's own module imports PalPresentation, conform in place instead: `enum UserError: Error, PresentableErrorConvertible { … }`.
 
-`Loader` maps anything thrown into a `PresentableError` (using your conformance when present, else `.generic`). For **ACTION paths outside a loader** (save/delete handlers), the same mapping is public — `PresentableError(from: error)` — so never hand-roll the conformance-or-generic dance:
+`Loader` maps anything thrown into a `PresentableError` (using your conformance when present, else `.generic`). `.generic` is Pal's own text, in English or Greek, so an app that wants its own wording everywhere maps every error it throws. For **ACTION paths outside a loader** (save/delete handlers), the same mapping is public — `PresentableError(from: error)` — so never hand-roll the conformance-or-generic dance:
 
 ```swift
 do { try await deleteUser.execute(id) }

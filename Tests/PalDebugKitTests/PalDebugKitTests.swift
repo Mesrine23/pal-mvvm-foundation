@@ -275,8 +275,10 @@ import PalPersistence
 
     _ = try await tools.inspectorInterceptor.intercept(request, next: next)
     let passed = try await tools.mockInterceptor.intercept(request, next: next)
+    _ = try await tools.outgoingRequestInterceptor.intercept(ExchangeTag.tagged(request, with: UUID()), next: next)
 
     #expect(await tools.logStore.all.isEmpty)
+    #expect(await tools.logStore.notedCallCount == 0)
     #expect(passed.data == Data("real".utf8))
     let defaults = try makeDefaults()
     let staging = APIEnvironment(name: "Staging", baseURL: try #require(URL(string: "https://staging.example.com")))

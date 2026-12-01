@@ -4,7 +4,10 @@ import PalNetworking
 /// The outermost interceptor: records every exchange (request start → response/error)
 /// with real timing into a ``NetworkLogStore``: request and response headers, with
 /// sensitive ones redacted at capture, and whole bodies, a failed call's and a file
-/// upload's included. While `isActive` is false, calls pass through unrecorded.
+/// upload's included. It tags each call in the request's options, so an innermost
+/// ``OutgoingRequestCapture`` can note the headers the call is sent with, and
+/// ``MockInterceptor`` that a mock answered it. While `isActive` is false, calls pass
+/// through unrecorded and untagged.
 struct DebugInspectorInterceptor: Interceptor {
 
     private let store: NetworkLogStore
@@ -24,9 +27,10 @@ struct DebugInspectorInterceptor: Interceptor {
         let method = request.urlRequest.httpMethod ?? "GET"
         let url = request.urlRequest.url?.absoluteString ?? "<no url>"
         let requestHeaders = Self.redact(request.urlRequest.allHTTPHeaderFields ?? [:])
+        let tag = UUID()
 
         do {
-            let response = try await next(request)
+            let response = try await next(ExchangeTag.tagged(request, with: tag))
             let duration = clock.now - start
             await store.record(NetworkLogEntry(
                 method: method,
@@ -38,7 +42,7 @@ struct DebugInspectorInterceptor: Interceptor {
                 responseHeaders: Self.redact(response.headers),
                 responseBody: Self.body(response.data, headers: response.headers),
                 errorDescription: nil
-            ))
+            ), tag: tag)
             return response
         } catch {
             let duration = clock.now - start
@@ -52,7 +56,7 @@ struct DebugInspectorInterceptor: Interceptor {
                 responseHeaders: Self.redact(error.responseHeaders ?? [:]),
                 responseBody: Self.responseBody(of: error),
                 errorDescription: String(describing: error)
-            ))
+            ), tag: tag)
             throw error
         }
     }
@@ -61,7 +65,7 @@ struct DebugInspectorInterceptor: Interceptor {
         "authorization", "cookie", "set-cookie", "x-api-key", "api-key", "proxy-authorization",
     ]
 
-    private static func redact(_ headers: [String: String]) -> [String: String] {
+    static func redact(_ headers: [String: String]) -> [String: String] {
         var out: [String: String] = [:]
         for (key, value) in headers {
             out[key] = sensitiveKeys.contains(key.lowercased()) ? "<redacted>" : value

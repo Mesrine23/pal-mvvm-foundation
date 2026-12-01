@@ -2,6 +2,8 @@ import Foundation
 
 /// One captured network exchange, as shown in the Logs tab. Sensitive headers are
 /// redacted at capture; bodies are kept whole, within the store's body budget.
+/// `requestHeaders` are the request's as it entered the chain, `sentHeaders` its as
+/// the transport received them.
 struct NetworkLogEntry: Identifiable, Sendable, Equatable {
 
     let id: UUID
@@ -15,6 +17,11 @@ struct NetworkLogEntry: Identifiable, Sendable, Equatable {
     let responseHeaders: [String: String]
     var responseBody: NetworkLogBody?
     let errorDescription: String?
+    /// The request headers as the transport received them, when the outgoing capture
+    /// saw the call: the last attempt's.
+    var sentHeaders: [String: String]?
+    /// Whether a mock answered the call, which then never reached the network.
+    var wasMocked = false
 
     init(
         id: UUID = UUID(),

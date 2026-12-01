@@ -53,7 +53,7 @@ private struct LogDetailView: View {
                 }
             }
 
-            headerSection("Request headers", entry.requestHeaders)
+            headerSection("Request headers", entry.sentHeaders ?? entry.requestHeaders, footer: entry.sentHeaders == nil ? "As the call entered the chain." : "As sent.")
 
             if let requestBody = entry.requestBody {
                 LogBodySection(title: "Request body", logBody: requestBody, bodyBudget: bodyBudget)
@@ -61,6 +61,9 @@ private struct LogDetailView: View {
 
             Section("Response") {
                 LabeledContent("Status", value: entry.statusCode.map(String.init) ?? "—")
+                if entry.wasMocked {
+                    LabeledContent("Answered by", value: "A mock, never sent")
+                }
                 if let error = entry.errorDescription {
                     LabeledContent("Error", value: error)
                 }
@@ -81,11 +84,17 @@ private struct LogDetailView: View {
     }
 
     @ViewBuilder
-    private func headerSection(_ title: String, _ headers: [String: String]) -> some View {
+    private func headerSection(_ title: String, _ headers: [String: String], footer: String? = nil) -> some View {
         if !headers.isEmpty {
-            Section(title) {
+            Section {
                 ForEach(headers.sorted { $0.key < $1.key }, id: \.key) { key, value in
                     LabeledContent(key, value: value)
+                }
+            } header: {
+                Text(title)
+            } footer: {
+                if let footer {
+                    Text(footer)
                 }
             }
         }
