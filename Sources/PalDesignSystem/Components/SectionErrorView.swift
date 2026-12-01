@@ -7,6 +7,7 @@ public struct SectionErrorView: View {
 
     private let error: PresentableError
     private let retry: (@MainActor () -> Void)?
+    private let retryTitle: String?
 
     @Environment(\.theme) private var theme
 
@@ -17,6 +18,18 @@ public struct SectionErrorView: View {
     public init(_ error: PresentableError, retry: (@MainActor () -> Void)? = nil) {
         self.error = error
         self.retry = retry
+        self.retryTitle = nil
+    }
+
+    /// Creates a section error card whose Retry button shows the app's own label.
+    /// - Parameters:
+    ///   - error: The section's failure.
+    ///   - retryTitle: The already-localized label of the Retry button.
+    ///   - retry: Re-runs the load.
+    public init(_ error: PresentableError, retryTitle: String, retry: @escaping @MainActor () -> Void) {
+        self.error = error
+        self.retry = retry
+        self.retryTitle = retryTitle
     }
 
     public var body: some View {
@@ -31,7 +44,7 @@ public struct SectionErrorView: View {
             }
             Spacer(minLength: 0)
             if error.isRetryable, let retry {
-                Button(String(localized: "common.retry", bundle: .module), action: retry)
+                Button(retryTitle ?? String(localized: "common.retry", bundle: .module), action: retry)
                     .buttonStyle(.bordered)
                     .tint(theme.colors.accent)
             }

@@ -15,7 +15,7 @@
 - **Scroll observation** — `.onScrollOffsetChange(perform:)` and `.onReachedBottom(threshold:perform:)` over a `.scrollObservationTarget()` content marker.
 - **Utilities** — `hideKeyboard()`, `onFirstAppear { }`, `.shadow(_ token:)`.
 
-Localized en + el; components accept optional custom strings.
+Localized en + el. The components' own labels each have an override: `retryTitle:` on `ErrorView` and `SectionErrorView`, and `dismissActionTitle:` on `.appToast`. Alerts show the text you build into `AppAlert`; `AppAlert.error(_:)`'s OK button and `AlertAction.cancel()` are shortcuts in Pal's words, which you skip by building your own. The one text you can't replace is `PresentableError.generic`, the fallback for an error with no mapping, so map every error you throw to keep your own wording ([PalPresentation](PalPresentation.md)).
 
 ## Theming
 
@@ -57,6 +57,7 @@ Apply `.textStyle` **last** (it returns `some View`, not `Text`). And note: **ev
 ```swift
 ErrorView(error) { viewModel.refresh() }       // full-screen PresentableError + Retry
 SectionErrorView(error) { viewModel.reload() } // inline per-topic failure
+ErrorView(error, retryTitle: String(localized: .usersRetry)) { viewModel.refresh() } // your own Retry label
 EmptyStateView(
     systemImage: "person.slash",
     title: String(localized: .usersEmptyTitle),
@@ -149,6 +150,7 @@ toast = AppToast(kind: .success, title: String(localized: .editorSaved))
 ```
 
 - Auto-dismisses after `duration`; swipe down (or the accessibility "Dismiss" action) dismisses early; presenting a new value replaces the current one.
+- `.appToast($toast, dismissActionTitle: String(localized: .toastDismiss))` names that accessibility action in your own words.
 - Themed by tokens (surface card, semantic tint per `kind`, elevation shadow) — no configuration needed.
 - Declare app toasts as static factories on `AppToast`, like alerts.
 - Same placement caveat as `.appAlert`: apply per presentation context — a root-level overlay does not render above an active `.sheet`.

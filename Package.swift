@@ -60,7 +60,7 @@ let package = Package(
         ),
         .testTarget(
             name: "PalDesignSystemTests",
-            dependencies: ["PalDesignSystem"]
+            dependencies: ["PalDesignSystem", "PalPresentation"]
         ),
         .testTarget(
             name: "PalPersistenceTests",

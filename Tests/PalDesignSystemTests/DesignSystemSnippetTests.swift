@@ -1,5 +1,6 @@
 import SwiftUI
 import Testing
+import PalPresentation
 @testable import PalDesignSystem
 
 @MainActor
@@ -29,6 +30,20 @@ struct DesignSystemSnippetTests {
         let toast = AppToast(kind: .success, title: "Saved")
         #expect(toast.duration == .seconds(3))
         #expect(toast.message == nil)
+    }
+
+    @Test("The error views and the toast take the app's own labels beside the old calls")
+    func ownLabelOverloadsCompile() {
+        let toast = Binding<AppToast?>(get: { nil }, set: { _ in })
+
+        _ = ErrorView(.generic)
+        _ = ErrorView(.generic) {}
+        _ = ErrorView(.generic, retryTitle: "Try again") {}
+        _ = SectionErrorView(.generic)
+        _ = SectionErrorView(.generic) {}
+        _ = SectionErrorView(.generic, retryTitle: "Try again") {}
+        _ = Text("screen").appToast(toast)
+        _ = Text("screen").appToast(toast, dismissActionTitle: "Close")
     }
 
     @Test("Hex colors parse the documented shapes and reject the rest")
