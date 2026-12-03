@@ -22,7 +22,8 @@ Three artifacts serve agents working on **apps that consume Pal** — never agen
 ## After any edit here
 
 ```bash
-Scripts/check-adopter-kit.sh
+Scripts/check-adopter-kit.sh            # check against the latest v* tag
+Scripts/check-adopter-kit.sh vX.Y.Z     # during a release: the version being prepared
 ```
 
 It verifies the brief's version stamp, the plugin `version` that triggers `/plugin update` for installed adopters, the symlink, and the marketplace entry. A stale plugin `version` is silent: adopters keep the cached copy and never see the change.
