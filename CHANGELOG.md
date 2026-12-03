@@ -4,6 +4,65 @@ Consumer-facing changes per release, newest first — **the** place for users an
 
 One tag versions all twelve products, so every entry opens with **`Affects:`** — the products that release touches. If you don't import them, you can skip the rest of the entry.
 
+## [1.6.0] — 2026-12-03
+
+**Affects:** PalDebugKit, PalDesignSystem, PalNetworking, PalPersistence, PalPresentation
+
+Fixes and additive API, most of them for issues an adopter app on a real backend ran into. The app now decides what a backend's answers mean: which failures are token rejections, when a failed refresh keeps the session, and what is retried. DebugKit keeps whole bodies and stays off until it's enabled, the error views and the toast take the app's own labels, and `UserDefaultsService` stores collections as property lists. No public API is removed or changed: against `v1.5.3`, `diagnose-api-breaking-changes` lists all twelve products with no break, for macOS and for the iOS simulator. Read **Upgrading**, at the end, before you bump.
+
+### Added
+- **`AuthInterceptor(tokenProvider:isTokenRejection:)`** (PalNetworking): the app says which failures mean a rejected token. The predicate sees the whole `NetworkError`, so an API gateway's own 401, for a rejected API key say, needn't end the user's session. `init(tokenProvider:)` still takes any 401.
+- **`TransientRefreshFailure(_:retryAfter:)`** (PalNetworking): a refresher that throws it keeps the session. `TokenProvider` keeps the tokens and emits nothing; the calls waiting on the refresh fail with its `NetworkError`, and a direct `refresh()` throws `.refreshFailed`. The optional `retryAfter` starts a quiet period, in which later rejections with the same refresh token get that error without a new attempt. Any other error from the refresher still ends the session.
+- **`RetryInterceptor(maxRetries:baseDelay:shouldRetry:)`** (PalNetworking): the app decides what is retried, leaving out, say, a validation error a backend sends as a 500. The predicate is asked only while retries remain, and a `.cancelled` failure never reaches it. `init(maxRetries:baseDelay:)` still retries what `NetworkError.isRetriable` accepts.
+- **`TokenProvider.logOut()`** (PalNetworking): clears the store, and a refresh still running drops its result instead of saving it. It waits for a store write a refresh already started, then clears again, so a login saved after it returns survives. It emits no event.
+- **`ErrorView(_:retryTitle:retry:)`, `SectionErrorView(_:retryTitle:retry:)` and `.appToast(_:dismissActionTitle:)`** (PalDesignSystem): the app's own label on the Retry button, and the app's words for the toast's accessibility Dismiss action. The existing calls resolve as before.
+- **`AppAlertStyle` and `.appAlert(_:style:)`** (PalDesignSystem): `.appAlert($alert, style: .system)` shows the same `AppAlert` as SwiftUI's own alert, with `.destructive` and `.cancel` mapped to SwiftUI's button roles and no icon or tint for the kind. `.appAlert($alert)` stays the themed card, and there's no app-wide setting. The guide lists where the two styles differ.
+- **`PalDebugTools.outgoingRequestInterceptor`** (PalDebugKit): an optional capture that goes innermost, after `AuthInterceptor`, so Logs show each call's request headers as sent, with the token and whatever the app's own interceptors add, redacted as the inspector redacts. A call's detail says whether its headers are as sent or as the call entered the chain, and a retried or refreshed call shows its last attempt's. Without `inspectorInterceptor` around it, it does nothing.
+- **`DebugTab`** (PalDebugKit): an app's own debug-menu tab gets the built-in tabs' chrome, a navigation stack with an inline title, a Done button that closes the menu, and a tab-bar item. Wrap each tab you pass to `present(extraTabs:)` in one.
+
+### Changed
+- **PalDebugKit does nothing before `enable(environments:for:)`.** Until it runs in the launch, the inspector records nothing, the mock interceptor answers nothing, `EnvironmentResolver` returns the app's default URL, and saved mocks and environments stay unread. Before, only `present()` waited for it.
+- **Logs keep whole bodies,** failed calls' bodies, response headers and file uploads included, under a 50 MB budget for the whole log. Past it, the oldest calls keep their rows and lose their bodies, marked in the list. JSON is re-indented from the original text, so keys keep their order and numbers their spelling; images show as images, and anything else as its type and size. A long body opens whole in a full-screen viewer with search. Nothing in a body is masked.
+- **Mocks are per call:** method, path and query, with query items in any order, so two calls that differ only by their query get their own rows and mocks. Mocks now live in `PalDebugKit/mocks.json` in Application Support instead of the app's `UserDefaults`.
+- **A mocked call is marked** in its detail, with the headers it entered with.
+- **The built-in Logs, API and Mocks tabs** show their titles and Done in English, as written, since DebugKit's UI is English-only. Before, they were looked up as keys in the app's bundle.
+- **`UserDefaultsService` stores collections as property lists:** arrays and `String`-keyed dictionaries of `String`, `Int`, `Double`, `Float`, `Bool`, `Date` and `Data`, nested to any depth, so other readers of the key, such as `UserDefaults.stringArray(forKey:)` or an app extension, see them. Values that earlier versions stored as JSON still read, and `1.5.3` reads the new form.
+- **`RetryInterceptor` logs one `.debug` line per retry** through `LoggerFactory`: its number, the delay and the failure. `LoggingInterceptor` and DebugKit's inspector still record one exchange per call, timed across every attempt.
+
+### Fixed
+- **A late rejection no longer starts a second refresh.** A rejection of the token the last refresh replaced is retried with its replacement.
+- **Rejections after a session ends start nothing.** A rejection that carried no token, or whose session already ended, starts no refresh and emits nothing, so a stray call after a session end no longer emits `.loggedOut` again.
+- **A logout during a refresh stays a logout** when the app logs out with `logOut()`: the refresh's save no longer brings the session back. `store.clear()` alone still can't stop a running refresh.
+- **The mock body editor keeps typed text as typed:** smart quotes, smart dashes, autocorrection and auto-capitalization are off, so a typed JSON body stays valid JSON.
+- **The mock editor says why its switch is off** while Enable mocking is off.
+- **The shake comes back after text input:** once editing ends in its window, DebugKit's shake detector takes the shake back.
+- **The documented paging footer no longer loops.** With `onAppear` on the whole footer, a load-more that failed at once retried without pause. The footer now loads the next page only from its spinner's `onAppear`, and a failed load-more's error retries on tap (`PagedLoader`'s DocC, the PalPresentation guide, GettingStarted and the Example).
+
+### Documentation
+- **Auth and backends** (the PalNetworking guide): the auth section is rewritten, covering the two clients around the refresher, keeping the session through temporary failures, what a failed call gets, login and logout, and one end-of-session function for `logOut()` and `.loggedOut`. A new section, "Backends with their own conventions", covers which failures mean a rejected token, errors inside a 200, a 404 for an empty collection, and a retry rule. DECISIONS §10 records that PalNetworking ships defaults and names the seam that replaces each one.
+- **Your app's text:** app copy lives in its String Catalog under flat lowerCamelCase keys, each key its generated symbol's name, and reaches code through that symbol (`Text(.settingsSignOut)`), with no text or key literal in Views or ViewModels (DECISIONS rule 1 and §17; GettingStarted, "Your screen's text"). Copy `Tests/LocalizationTests/CatalogCheck.swift` into your test target to catch a key missing a language, a changed or dropped placeholder, a stray `%%`, an entry Xcode extracted, or a key written twice.
+- **PalPresentation:** a `PresentableErrorConvertible` conformance in a Domain that links nothing (`@retroactive` only across packages, a `public` witness, no `@MainActor`); the state a cancelled load leaves, with `reset()` as the way out; which errors to rethrow as cancellation; reading `state` after `performLoad(_:)`; and a section's `refresh`, which keeps its state.
+- **PalNetworking:** what `LoggingInterceptor` logs (method, URL, status, duration and a failure's redaction-safe description, never headers or bodies), how a path joins the base URL and is encoded, and a short-circuiting interceptor as a repository test seam.
+- **PalDebugKit:** a Custom tabs section with a complete snippet, `present()` from a control of the app's own, and the simulator's shakes.
+- **Elsewhere:** `import os` in files that log, under member-import visibility (PalCore); `AnalyticsTracker.reset()` at every session end, the app's own logout as well as `.loggedOut` (PalAnalytics, DECISIONS §15).
+- **The adopter brief** (`Documentation/ADOPTERS.md`, and the `pal-adopter` plugin at `1.6.0`): a "Your app's text" section; gotchas for member-import visibility, logging out, 401s that aren't token rejections, Xcode 16's typed catch, and retries that ignore the HTTP method; alerts that ask and toasts that tell; and the system alert style for apps limited to system components.
+
+### For contributors
+- The API gate also runs against the iOS simulator SDK, the only run that sees UIKit-only API. `/verify` and `/release` run both; in CI the iOS run warns and skips until GitHub's image carries an Xcode that can diff an iOS build.
+- CI's Swift 6.1 job also builds the package for the iOS simulator, so iOS-only code is compiled on the consumer floor.
+- The Example builds in Swift 6 language mode, and its 43 strings live in its first String Catalog. `LocalizationTests` checks that catalog and Pal's own two.
+- The compatibility rules name two traps: a defaulted parameter added to an existing init or method removes the old signature, and an overload that differs only in its return type passes the gate but makes existing calls ambiguous.
+- `import os` in `UserDefaultsService`: without it, newer toolchains' API check evaluated only 9 of the 12 products.
+
+### Upgrading
+Check these when you bump:
+- **Log out with `await tokenProvider.logOut()`, not `store.clear()`.** A refresh still running when the store is cleared saves its tokens back and logs the user in again. Await `logOut()` before saving another user's session too. It emits no event, so run the same cleanup you run for `.loggedOut`.
+- **On Xcode 16 (Swift 6.1), catch a typed `NetworkError` in one plain `catch`** that branches and rethrows. Guarded clauses on it, such as `catch where error.statusCode == 503`, crashed the Swift 6.1.2 compiler.
+- **Call `PalDebugTools.shared.enable(environments:for:)` before the client's first request.** Calls made before it aren't logged or mocked.
+- **If you copied the paging footer, move its `onAppear` onto the spinner,** and let a failed load-more's error retry on tap.
+- **Don't mark a `PresentableErrorConvertible` conformance `@MainActor`.** Mapping also runs off the main actor, where an isolated conformance is missed and the error maps to `.generic`.
+- **Mocks saved by an earlier version** answer every call of their path that has no mock of its own, until saved again from a call. They move to the new file on first use, and an earlier version doesn't read that file.
+
 ## [1.5.3] — 2026-09-28
 
 **Affects:** PalPresentation
