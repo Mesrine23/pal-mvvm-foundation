@@ -53,6 +53,7 @@ Fixes and additive API, most of them for issues an adopter app on a real backend
 - The Example builds in Swift 6 language mode, and its 43 strings live in its first String Catalog. `LocalizationTests` checks that catalog and Pal's own two.
 - The compatibility rules name two traps: a defaulted parameter added to an existing init or method removes the old signature, and an overload that differs only in its return type passes the gate but makes existing calls ambiguous.
 - `import os` in `UserDefaultsService`: without it, newer toolchains' API check evaluated only 9 of the 12 products.
+- **The adopter-kit check no longer fails mid-release.** A release bumps the kit before its tag exists, and `Scripts/check-adopter-kit.sh` checks against the newest tag, so the check `/verify` gave failed between a release's kit bump and its tag. `/verify`, the adopter-kit rule and the definition of done now pass the version being prepared, as `/release` does; the definition of done also names the release prep's exception to the branch rule, as `/verify` already did.
 
 ### Upgrading
 Check these when you bump:

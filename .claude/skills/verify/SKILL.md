@@ -55,6 +55,8 @@ Only when the change touched `Documentation/ADOPTERS.md`, `plugins/`, or `.claud
 Scripts/check-adopter-kit.sh
 ```
 
+**During a release,** pass the version being prepared, as `/release` step 5 does: `Scripts/check-adopter-kit.sh vX.Y.Z`. The prep bumps the kit before its tag exists, so the bare form, which checks against the newest tag, fails until that tag exists.
+
 ## 8. Branch discipline
 
 ```bash

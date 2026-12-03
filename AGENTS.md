@@ -51,8 +51,8 @@ A change is finished only when every line below holds. Do not report completion 
 4. Every new public symbol carries a `///` doc comment **and** an entry in its product's `.docc` Topics.
 5. Affected docs are updated **in the same change** — product guide, DECISIONS, ARCHITECTURE, CONTRIBUTING status (see [Documentation map](#documentation-map)).
 6. If it ships in a release: a [CHANGELOG.md](CHANGELOG.md) entry exists, opening with an `Affects:` line.
-7. If it touched `Documentation/ADOPTERS.md`, `plugins/`, or `.claude-plugin/`: `Scripts/check-adopter-kit.sh` exits 0.
-8. The work sits on a pushed `feature/*` (or `hotfix/*`) branch — **not merged**.
+7. If it touched `Documentation/ADOPTERS.md`, `plugins/`, or `.claude-plugin/`: `Scripts/check-adopter-kit.sh` exits 0; during a release, `Scripts/check-adopter-kit.sh vX.Y.Z` with the version being prepared.
+8. The work sits on a pushed `feature/*` (or `hotfix/*`) branch — **not merged**. A release prep is the exception: it's committed on `develop`, as `/release` step 1 requires.
 
 ## Never
 
