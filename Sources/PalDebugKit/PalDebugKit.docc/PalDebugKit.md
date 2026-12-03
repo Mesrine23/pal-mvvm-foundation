@@ -14,6 +14,10 @@ For the narrative guide — including the triple-fence gating recipe — see the
 
 - ``PalDebugTools``
 
+### Custom tabs
+
+- ``DebugTab``
+
 ### Environments
 
 - ``APIEnvironment``

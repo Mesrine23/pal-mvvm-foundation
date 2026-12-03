@@ -7,7 +7,7 @@
      adopter's own AGENTS.md, and the plugin's reference/ — and only absolute links work in all three.
      Do not "tidy" them into relative paths. -->
 
-> **Written for Pal `v1.5.3`.** Check yours: the tag in your `Package.resolved`, or `AppInfo` at runtime.
+> **Written for Pal `v1.6.0`.** Check yours: the tag in your `Package.resolved`, or `AppInfo` at runtime.
 
 **Copy the body of this file into your app's `AGENTS.md` under a `## Pal` heading** (or install the [`pal-adopter` plugin](https://github.com/Mesrine23/pal-mvvm-foundation/tree/main/plugins/pal-adopter), which ships it for you). It is deliberately short — it has to fit inside *your* app's instruction budget alongside your own rules.
 
@@ -49,7 +49,7 @@ Every screen is the same slice — **View → ViewModel → UseCase → Reposito
 - Navigation leaves the ViewModel through a `‹Screen›NavigationDelegate`, implemented by the feature coordinator over a typed `Router`.
 - Dependencies arrive via `init`, from a factory method on your composition root.
 
-**Three channels, don't mix them:** load failures go to `ViewState`; action failures go to `.appAlert`; action confirmations go to `.appToast`.
+**Three channels, don't mix them:** load failures go to `ViewState`; action failures go to `.appAlert`; action confirmations go to `.appToast`. A confirmation that *asks* before an action ("Delete this?") is an alert; one that *tells* after it ("Saved") is the toast. An app limited to system components shows its alerts as SwiftUI's own alert with `.appAlert($alert, style: .system)`. SwiftUI has no system toast, so such an app tells inline, or with a `.success` alert, which blocks until dismissed.
 
 **Local data is the exception.** An on-device read — SwiftData's `mainContext`, `UserDefaults`, a bundled file — answers at once: make the repository and use case synchronous (`execute() throws -> T`) and let the ViewModel hold the value, with no `Loader`. `Loader` is for work that can be slow or fail. Keep `@ModelActor` for background work (imports, exports) and create it off the main thread — on iOS 17 one initialized on the main thread runs there. Worked example, including refreshing screens after a write: [Fully-local apps](https://github.com/Mesrine23/pal-mvvm-foundation/blob/main/Documentation/GettingStarted.md#fully-local-apps-no-networking).
 
@@ -65,14 +65,22 @@ Pal's own public API uses standard Swift naming (`NetworkClient`, `TokenStore`, 
 
 Xcode file templates for all three are in [`Templates/Xcode/`](https://github.com/Mesrine23/pal-mvvm-foundation/tree/main/Templates/Xcode).
 
+## Your app's text
+
+Every string a user reads lives in your String Catalog under a named key — lowerCamelCase, the key being its symbol's name (`settingsSignOut`) — and reaches code through the symbol Xcode generates: `Text(.settingsSignOut)`, or `String(localized: .settingsSignOut)` where a `String` is wanted. No text or key literal goes in a View or ViewModel, so the app is ready for a second language from its first screen. Add a catalog check test: the compiler misses a translation that shows the raw key or a `%lld` turned into `%@`, which crashes. The conventions and the test are in [Your screen's text](https://github.com/Mesrine23/pal-mvvm-foundation/blob/main/Documentation/GettingStarted.md#your-screens-text).
+
 ## Gotchas that cost the most time
 
 - **Own the ViewModel with `@State`.** `@State private var viewModel`, set once in `init`. `.sheet`, `navigationDestination`, and `RouterView` destination closures re-run on unrelated re-renders — a keyboard appearing is enough — and build a fresh ViewModel; a plain `let` hands it to the screen mid-edit and drops the screen's state.
 - **Main-actor-default isolation.** If your app target sets `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` (Xcode 26's default for new projects), mark Domain and Data value types `nonisolated` so DTOs decode and entities construct off the main actor.
+- **Member-import visibility.** New Xcode projects turn on `SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY`, so a file imports the module that declares the members it uses: `import os` in every file that logs through `LoggerFactory`'s `Logger`, `import PalDesignSystem` wherever you call `.textStyle`.
 - **Never edit Pal in DerivedData.** A pinned dependency is checked out read-only; edits there are untracked and vanish on the next resolve. To change the foundation, edit its repo — the local-override loop is in [GettingStarted](https://github.com/Mesrine23/pal-mvvm-foundation/blob/main/Documentation/GettingStarted.md#updating-the-foundation-while-building-your-app).
 - **Pin a tag, never a branch.** SemVer is CI-enforced since `1.0.0`, so `from:` is safe and minors never break you. A branch pin chases a moving commit with no contract.
-- **`URLSession` retries dropped connections beneath Pal**, so one logical `send()` can hit your server more than once and `RetryInterceptor` multiplies that. Size rate limits and idempotency budgets accordingly.
-- **Localization:** Pal products with user-facing text ship en + el via `Bundle.module` and accept custom strings, so you override without forking.
+- **`URLSession` retries dropped connections beneath Pal**, so one logical `send()` can hit your server more than once and `RetryInterceptor` multiplies that. Size rate limits and idempotency budgets accordingly. `RetryInterceptor` ignores the HTTP method, so give a POST that mustn't be sent twice `maxRetries: 0`.
+- **Log out with `await tokenProvider.logOut()`, not `store.clear()`.** A refresh still running when the store is cleared saves its tokens back and logs the user in again. Await it before saving another user's session too. It emits no event, so run the same cleanup you run for `.loggedOut`.
+- **Not every 401 is a rejected token.** `AuthInterceptor(tokenProvider:)` refreshes on any 401, so an API gateway's own 401 — for a rejected API key, say — can end the user's session. Pass `isTokenRejection:` to say which failures mean the token; it sees status, headers and body.
+- **On Xcode 16 (Swift 6.1), catch a typed error in one `catch`.** `NetworkClient.send` throws a `NetworkError`, so a `do` around it catches a `NetworkError`. A refresher with guarded clauses on it, such as `catch where error.statusCode == 503`, crashed the 6.1.2 compiler; 6.3 and 6.4 compile them. Branch inside one `catch` and rethrow the rest: `guard error.statusCode == 404 else { throw error }`.
+- **Localization:** Pal products with user-facing text ship en + el via `Bundle.module` and accept custom strings, so you override without forking. Pal's strings follow your app's language when it is English or Greek; in any other language they fall back to English or Greek, whichever comes first in the user's list, so such an app supplies its own text and maps every error it throws.
 
 ## Keep Pal's rules out of your app
 

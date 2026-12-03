@@ -1,7 +1,9 @@
 import Foundation
 
-/// One captured network exchange, as shown in the Logs tab. Sensitive request
-/// headers are redacted at capture; bodies are capped previews.
+/// One captured network exchange, as shown in the Logs tab. Sensitive headers are
+/// redacted at capture; bodies are kept whole, within the store's body budget.
+/// `requestHeaders` are the request's as it entered the chain, `sentHeaders` its as
+/// the transport received them.
 struct NetworkLogEntry: Identifiable, Sendable, Equatable {
 
     let id: UUID
@@ -9,11 +11,17 @@ struct NetworkLogEntry: Identifiable, Sendable, Equatable {
     let method: String
     let url: String
     let requestHeaders: [String: String]
-    let requestBodyPreview: String?
+    var requestBody: NetworkLogBody?
     let statusCode: Int?
     let duration: Duration
-    let responseBodyPreview: String?
+    let responseHeaders: [String: String]
+    var responseBody: NetworkLogBody?
     let errorDescription: String?
+    /// The request headers as the transport received them, when the outgoing capture
+    /// saw the call: the last attempt's.
+    var sentHeaders: [String: String]?
+    /// Whether a mock answered the call, which then never reached the network.
+    var wasMocked = false
 
     init(
         id: UUID = UUID(),
@@ -21,10 +29,11 @@ struct NetworkLogEntry: Identifiable, Sendable, Equatable {
         method: String,
         url: String,
         requestHeaders: [String: String],
-        requestBodyPreview: String? = nil,
+        requestBody: NetworkLogBody? = nil,
         statusCode: Int?,
         duration: Duration,
-        responseBodyPreview: String?,
+        responseHeaders: [String: String] = [:],
+        responseBody: NetworkLogBody? = nil,
         errorDescription: String?
     ) {
         self.id = id
@@ -32,10 +41,16 @@ struct NetworkLogEntry: Identifiable, Sendable, Equatable {
         self.method = method
         self.url = url
         self.requestHeaders = requestHeaders
-        self.requestBodyPreview = requestBodyPreview
+        self.requestBody = requestBody
         self.statusCode = statusCode
         self.duration = duration
-        self.responseBodyPreview = responseBodyPreview
+        self.responseHeaders = responseHeaders
+        self.responseBody = responseBody
         self.errorDescription = errorDescription
+    }
+
+    /// How many of this call's bodies the store dropped to stay within its budget.
+    var droppedBodyCount: Int {
+        [requestBody, responseBody].filter { $0?.content == .dropped }.count
     }
 }

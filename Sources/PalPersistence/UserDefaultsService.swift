@@ -1,9 +1,14 @@
 import Foundation
 import PalCore
+import os
 
-/// The production ``DefaultsStorage``: property-list-native values are stored
-/// directly (keeping `@AppStorage` and plist interop), complex `Codable` values
-/// are stored as JSON data.
+/// The production ``DefaultsStorage``. `String`, `Int`, `Double`, `Float`, `Bool`,
+/// `Date` and `Data` are stored directly, and so are arrays and `String`-keyed
+/// dictionaries of them, nested to any depth — so other readers of the key
+/// (`UserDefaults.stringArray(forKey:)`, an app extension) see a property list.
+/// Any other value, an enum or a `URL` included, is stored as JSON data. Reads
+/// accept either form. `@AppStorage` can share an entry for `String`, `Int`,
+/// `Double`, `Bool` and `Data`, but not for an enum or a `URL`.
 ///
 /// `@unchecked Sendable` justification: the only mutable-reference state is
 /// `UserDefaults`, which Apple documents as thread-safe; the SDK simply lacks
@@ -50,6 +55,13 @@ public struct UserDefaultsService: DefaultsStorage, @unchecked Sendable {
     }
 
     private func plistNative<V>(_ value: V) -> Any? {
+        if let scalar = Self.scalar(value) {
+            return scalar
+        }
+        return Self.hasScalarLeaves(value) ? value : nil
+    }
+
+    private static func scalar(_ value: Any) -> Any? {
         switch value {
         case let native as String: native
         case let native as Int: native
@@ -60,5 +72,15 @@ public struct UserDefaultsService: DefaultsStorage, @unchecked Sendable {
         case let native as Data: native
         default: nil
         }
+    }
+
+    private static func hasScalarLeaves(_ value: Any) -> Bool {
+        if let array = value as? [Any] {
+            return array.allSatisfy { scalar($0) != nil || hasScalarLeaves($0) }
+        }
+        if let dictionary = value as? [String: Any] {
+            return dictionary.values.allSatisfy { scalar($0) != nil || hasScalarLeaves($0) }
+        }
+        return false
     }
 }

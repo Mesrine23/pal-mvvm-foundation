@@ -44,26 +44,44 @@ case .failed(let error, previous: let value?): content(value)   // + banner over
 - Cancels the previous in-flight load (re-trigger dedupe — search-as-you-type, rapid refresh).
 - **The newest call wins** across `load`, `performLoad`, and `refresh`: an older call that finishes later — a slow `.task` load overtaken by a retry — never overwrites the newer result. `cancel()` and `reset()` discard in-flight results the same way.
 - Sets `.loading(previous:)`, then `.loaded` or `.failed(PresentableError, previous:)`.
-- **Swallows `CancellationError`** (cancellation never reaches the user).
+- **Swallows `CancellationError`** (cancellation never reaches the user) and leaves the state where the call put it: `.loading(previous:)` after `load`/`performLoad`, the state it found after `refresh`. A screen that stays visible gets out with `reset()`. Throw `CancellationError` only for real cancellation, and have the repository map `NetworkError.cancelled` to it — to `Loader` it's just another error, and unmapped it ends `.failed` with the generic message.
 - Holds `self` weakly; `state` is `private(set)` (only the loader mutates it).
 
 Variants: `performLoad { } async` for `.task { }` (view-lifecycle cancellation); `refresh { } async` for `.refreshable { }` (reloads **in place** — no `.loading` transition, since the refresh control is already the spinner); `cancel()` for teardown (keeps the state — nobody is looking); and `reset()` for a **user-facing Cancel button** (cancels AND returns to `.idle`, so no spinner is stranded on a screen that stays visible). Rule of thumb: **the runner owns re-trigger cancellation; `.task` owns lifecycle cancellation.**
 
+A cancelled `performLoad` or `refresh` — its `.task` ended because the view went away — drops a result that arrives afterwards and leaves the state as it was. `performLoad` returns nothing, so read `state` after the await when you need to know whether the content settled:
+
+```swift
+await card.performLoad { try await self.fetchCard.execute(id) }
+if case .loaded = card.state { loadedCardIDs.insert(id) }
+```
+
 ## Mapping your errors
 
 ```swift
-enum UserError: Error, PresentableErrorConvertible {
-    case notFound, network
-    var presentableError: PresentableError {
+// Domain — a package that links nothing:
+public enum UserError: Error { case notFound, network }
+
+// Presentation — the app target, which imports PalPresentation:
+extension UserError: @retroactive PresentableErrorConvertible {
+    public var presentableError: PresentableError {
         switch self {
-        case .notFound: PresentableError(title: "Not found", message: "…", isRetryable: false)
+        case .notFound: PresentableError(title: String(localized: .userNotFoundTitle), message: String(localized: .userNotFoundMessage), isRetryable: false)
         case .network:  .generic
         }
     }
 }
 ```
 
-`Loader` maps anything thrown into a `PresentableError` (using your conformance when present, else `.generic`). For **ACTION paths outside a loader** (save/delete handlers), the same mapping is public — `PresentableError(from: error)` — so never hand-roll the conformance-or-generic dance:
+That's the placement when your Domain links nothing. Three details the compiler only partly enforces:
+
+- Write `@retroactive` only when the error type is declared in another package; within one package the compiler rejects it.
+- The witness is `public`, even in an app target, because the protocol is.
+- Don't mark the conformance `@MainActor`. `PresentableError(from:)` also runs off the main actor, and there an isolated conformance is silently missed: the error maps to `.generic`.
+
+When the error's own module imports PalPresentation, conform in place instead: `enum UserError: Error, PresentableErrorConvertible { … }`.
+
+`Loader` maps anything thrown into a `PresentableError` (using your conformance when present, else `.generic`). `.generic` is Pal's own text, in English or Greek, so an app that wants its own wording everywhere maps every error it throws. For **ACTION paths outside a loader** (save/delete handlers), the same mapping is public — `PresentableError(from: error)` — so never hand-roll the conformance-or-generic dance:
 
 ```swift
 do { try await deleteUser.execute(id) }
@@ -90,9 +108,9 @@ final class PostsViewModel {
 
 - The operation is **injected at `init`** (deliberate asymmetry vs `Loader`): the loader re-invokes it with successive cursors — `nil` means first page; your `Page(items:nextCursor:)` supplies the next cursor (`nil` = the end, disarming `hasMore`).
 - First page = the familiar trio: `load()` / `performLoad()` (for `.task`) / `refresh()` (pull-to-refresh, no `.loading`, restarts from page one). As with `Loader`, the newest of them wins, and a load-more started before a reload never appends to the reloaded list.
-- **`loadMore()`** appends the next page — fire-and-forget, self-deduping (no-ops while any fetch is in flight, before the first page, or after the last). Trigger it from the appearance of the **trailing footer row that sits outside the `ForEach`** — the canonical pattern, shown in [Getting Started](../GettingStarted.md). **`performLoadMore() async`** is the awaitable sibling (same guards and transitions) for tests, tools, and prefetching flows that need to await completion instead of polling `isLoadingMore`.
+- **`loadMore()`** appends the next page — fire-and-forget, self-deduping (no-ops while any fetch is in flight, before the first page, or after the last). Trigger it from the appearance of the spinner in the **trailing footer row that sits outside the `ForEach`**, never from the error that replaces it: a failed load-more isn't in flight, so a load-more that fails at once would loop. That's the canonical pattern, shown in [Getting Started](../GettingStarted.md). **`performLoadMore() async`** is the awaitable sibling (same guards and transitions) for tests, tools, and prefetching flows that need to await completion instead of polling `isLoadingMore`.
 - **A failed load-more never touches the list**: items stay, `loadMoreError` drives an inline footer retry (which just calls `loadMore()` again — it clears the error). Only first-page failures go through `ViewState.failed`.
-- Footer contract: `isLoadingMore` → spinner · `loadMoreError` → retry · `hasMore == false` → nothing (or an end-of-list note).
+- Footer contract: `loadMoreError` → retry, on tap · otherwise, while `hasMore`, a spinner whose appearance calls `loadMore()` · `hasMore == false` → nothing (or an end-of-list note).
 
 ## Editor screens: fetch with a Loader, edit a draft
 

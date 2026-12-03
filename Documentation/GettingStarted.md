@@ -152,6 +152,54 @@ That's the whole loop: **View → ViewModel → UseCase → Repository → Netwo
 
 > The first-load `LoadingView()` can be a **skeleton** instead — render your real rows with placeholder values and `.skeleton(when: true)` (see [PalDesignSystem](Products/PalDesignSystem.md)); the Example's Users and Posts screens do exactly that.
 
+### Your screen's text
+
+Every string a user reads lives in the app's String Catalog (`Localizable.xcstrings`) under a named key, and code reaches it through the symbol Xcode generates for that key. No View or ViewModel holds a text or key literal, so the app is ready for a second language from its first screen.
+
+1. Add a String Catalog to the app target. New Xcode projects turn on `STRING_CATALOG_GENERATE_SYMBOLS`, which generates the symbols.
+2. Add each key by hand (**+** in the catalog editor) with its English value and a comment for the translator; the comment becomes the symbol's documentation.
+3. Use the symbol:
+
+```swift
+Text(.usersEmptyTitle)
+Button(.settingsSignOut, role: .destructive) { viewModel.signOut() }
+    .navigationTitle(.settingsTitle)
+toast = AppToast(kind: .success, title: String(localized: .settingsNotificationSent))   // where a String is wanted
+```
+
+A key with a placeholder becomes a function (`%@` in `greeting` gives `.greeting(name)`), and a plural key takes its count (`.favoritesCount(count)`).
+
+**Conventions:**
+
+- **The key is the symbol's name:** lowerCamelCase, screen first, then the element, then the part when there are several (`settingsSignOut`, `settingsSignedInTitle`, `settingsSignedInMessage`). Xcode refuses two keys that would make the same symbol and names both.
+- **One key per meaning.** A screen's tab and its title share `usersTitle`; the same English word with another meaning gets its own key.
+- **No Swift keyword as a key** (`self`, `default`).
+- **Counts** use `%lld`, with plural variations; `%d` makes the symbol take an `Int32`.
+- **Numbers, money and measurements** go through `FormatStyle` and arrive as `%@`; `%f` makes the symbol take a `Float`.
+- **A key without placeholders writes `%` once** ("Save 20% today"); `%%` would show as `%%`.
+- **Where a view has no `LocalizedStringResource` initializer** on your deployment target (`LabeledContent` and `Tab` before iOS 26), pass `String(localized: .key)`.
+- **Packages** set `defaultLocalization`, or no symbols are generated. Symbols are `internal`, so each module that shows text keeps its own catalog.
+- **Before Xcode 26**, write the constants by hand in the generated shape, and the call sites stay the same:
+  ```swift
+  extension LocalizedStringResource {
+      static var usersEmptyTitle: LocalizedStringResource { LocalizedStringResource("usersEmptyTitle", table: "Localizable") }
+  }
+  ```
+
+**Guard the catalog with a test.** The compiler catches a mistyped symbol, but not a key missing a language (the screen shows the raw key), a translation that changes or drops a placeholder (`%lld` turned into `%@` crashes), `%%` in a key without placeholders, an entry Xcode extracted instead of one you added (it has no symbol), or a key written twice. Copy [`CatalogCheck.swift`](../Tests/LocalizationTests/CatalogCheck.swift) into your test target and point a test at your catalog:
+
+```swift
+@Test func theCatalogHasNoProblems() throws {
+    let catalog = URL(filePath: #filePath)
+        .deletingLastPathComponent()
+        .deletingLastPathComponent()
+        .appending(path: "MyApp/Localizable.xcstrings")
+    #expect(try CatalogCheck.problems(in: catalog) == [])
+}
+```
+
+It can't see a stray literal: `Text("Oops")` compiles and shows the same English in every language.
+
 ### Multiple calls, one state
 
 When a screen fires several calls and you only care once they're **all done**, don't track several loaders — return a **composite** from a composing use case and hold a single `Loader<Composite>`:
@@ -186,12 +234,19 @@ final class DashboardViewModel {
 `async let` runs the calls concurrently; `try await DashboardContent(…)` returns only when **all** finish, and if any throws, structured concurrency cancels the rest and the one loader goes `.failed`.
 
 - **One loader + composite** when you care "all done together" (independent calls → `async let`; data-dependent → sequential `await`, inside the use case — the VM and View don't change).
-- **A loader per section** only when sections load/fail/**refresh independently**. The moment a section reloads on its own, give *that* section its own `Loader` and drop it from the composite (one source of truth); derive "all done on init" as a computed `isInitiallyLoading`, and refresh just that section with `section.refresh { … }` (its `.loading(previous:)` keeps the stale data while it reloads).
+- **A loader per section** only when sections load/fail/**refresh independently**. The moment a section reloads on its own, give *that* section its own `Loader` and drop it from the composite (one source of truth); derive "all done on init" as a computed `isInitiallyLoading`, and refresh just that section with `section.refresh { … }`, which keeps the section's current state until it finishes — no `.loading` transition. Reload with `load`/`performLoad` instead when the section should show `.loading(previous:)`. One pull can refresh several sections at once, and the spinner ends after the slower one:
+  ```swift
+  func refreshAll() async {   // .refreshable { await viewModel.refreshAll() }
+      async let usersDone: Void = users.refresh { try await self.fetchUsers.execute() }
+      async let postsDone: Void = posts.refresh { try await self.fetchPosts.execute() }
+      _ = await (usersDone, postsDone)
+  }
+  ```
 - A spinner for a true **action** (submit/toggle), not a content section, belongs on a separate `Loader<Void>`/flag with errors via `.appAlert` — the ACTION channel, distinct from LOAD.
 
 ### Paginated lists
 
-When the list arrives in pages, swap the `Loader` for a **`PagedLoader`** — the accumulated items drive the same `ViewState`, so the screen's `switch` is unchanged. The trigger is **the trailing footer row that sits outside the `ForEach`**, firing when it appears:
+When the list arrives in pages, swap the `Loader` for a **`PagedLoader`** — the accumulated items drive the same `ViewState`, so the screen's `switch` is unchanged. The trigger is **the spinner in the trailing footer row that sits outside the `ForEach`**, firing when it appears:
 
 ```swift
 @MainActor @Observable
@@ -211,16 +266,21 @@ final class PostsViewModel {
 List {
     ForEach(posts) { post in PostRow(post) }     // the rows
     if viewModel.posts.hasMore {                 // the paging footer — OUTSIDE the ForEach
-        ProgressView()
-            .frame(maxWidth: .infinity)
-            .id(posts.count)                     // fresh identity per page: re-fires onAppear
-            .onAppear { viewModel.loadMore() }   //   when a short page keeps it visible
+        if let error = viewModel.posts.loadMoreError {
+            SectionErrorView(error) { viewModel.loadMore() }   // retry on tap only
+        } else {
+            ProgressView()
+                .frame(maxWidth: .infinity)
+                .id(posts.count)                     // fresh identity per page: re-fires onAppear
+                .onAppear { viewModel.loadMore() }   //   when a short page keeps it visible
+        }
     }
 }
 ```
 
-- `loadMore()` is **self-deduping** — the eager `onAppear` can fire freely; it no-ops mid-flight, before the first page, and after the last.
-- A **failed load-more keeps the list**: render `posts.loadMoreError` in the footer (e.g. `SectionErrorView`) with retry = `loadMore()` again. Only first-page failures reach `ViewState.failed`.
+- `loadMore()` is **self-deduping** — the spinner's eager `onAppear` can fire freely; it no-ops mid-flight, before the first page, and after the last.
+- A **failed load-more keeps the list**: the footer swaps the spinner for `posts.loadMoreError` (here `SectionErrorView`), whose retry calls `loadMore()` again. Only first-page failures reach `ViewState.failed`.
+- **Keep `onAppear` on the spinner.** A failed load-more isn't in flight, so an `onAppear` on the whole footer would start the next one each time the error appears, and a load-more that fails at once (a mocked error, say) loops without pause.
 - The Example app's Posts tab is this pattern end-to-end. (`.onReachedBottom` in DesignSystem is a generic `ScrollView` geometry utility — in `List`/lazy stacks, the appearance-based footer above is the pattern.)
 
 ## 5. Navigation
@@ -242,7 +302,7 @@ RouterView(router: router, root: .list) { route in   // `root` is a Route case �
 
 ## 6. Optional wiring
 
-- **Auth refresh** — supply a `TokenRefreshService`, use `KeychainTokenStore` ([PalAuth](Products/PalAuth.md)), build a `TokenProvider`, add `AuthInterceptor`. See [PalNetworking](Products/PalNetworking.md).
+- **Auth refresh** — a client for login and refresh, without `AuthInterceptor`, which your `TokenRefreshService` uses; a `TokenProvider` over `KeychainTokenStore` ([PalAuth](Products/PalAuth.md)); then the API client with `AuthInterceptor`. Log in with `tokenStore.save(_:)`, log out with `tokenProvider.logOut()`, and observe `tokenProvider.events` once, from the root coordinator. See [PalNetworking](Products/PalNetworking.md#auth-refresh-single-flight).
 - **Analytics / flags** — register `NoOp…` by default; swap to real providers at the composition root. See [PalAnalytics](Products/PalAnalytics.md) / [PalFeatureFlags](Products/PalFeatureFlags.md).
 - **Theming** — works with `Theme.system` out of the box; brand with `.theme(myTheme)`. See [PalDesignSystem](Products/PalDesignSystem.md).
 - **Notifications** — create one `NotificationService` at the composition root (claims the delegate seat for cold-start taps); schedule typed `LocalNotification`s (fire-now or scheduled), forward APNs callbacks from a 5-line `UIApplicationDelegateAdaptor`, and route taps via the `responses` stream. See [PalNotifications](Products/PalNotifications.md).

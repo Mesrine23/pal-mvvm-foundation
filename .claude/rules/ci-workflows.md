@@ -10,11 +10,15 @@ paths:
 
 ## Never drop the `macos-15` edge
 
-`build-and-test` (`macos-15`, Xcode 16 / Swift 6.1) is the **consumer floor**, and it is the job that catches what local development cannot: newer SDKs concurrency-annotate system frameworks, so a wrapper that compiles on the latest Xcode can fail there. `build-and-test-latest` (`macos-26`) is the forward-looking edge. Both, always. Removing the floor edge silently ships breakage to every adopter on that toolchain.
+`build-and-test` (`macos-15`, Xcode 16 / Swift 6.1) is the **consumer floor**, and it is the job that catches what local development cannot: newer SDKs concurrency-annotate system frameworks, so a wrapper that compiles on the latest Xcode can fail there. It builds the package twice, for the host Mac and for the iOS simulator, because the host build compiles out `#if canImport(UIKit)` code: never drop the iOS build, or the UIKit-only wrappers stop being compiled on the floor. `build-and-test-latest` (`macos-26`) is the forward-looking edge. Both, always. Removing the floor edge silently ships breakage to every adopter on that toolchain.
 
 ## `api-stability` semantics are deliberate
 
-The job diffs the public API against the newest `v*` tag and **hard-fails only on a detected break**. When the baseline tag no longer builds on the CI toolchain, it warns and skips rather than failing — every tag ≤ `v1.3.0` carries a portability bug that makes an API diff against them uncompilable. Do not "simplify" that branch into a plain failure.
+The job diffs the public API against the newest `v*` tag **twice**: for the macOS host, and against the iOS simulator SDK. The host build compiles out `#if canImport(UIKit)` code, so only the iOS run sees UIKit-only API — keep both runs.
+
+The job runs on `macos-26`, the image that gets new Xcodes first. The iOS run needs an API digester that can read its own dump of an iOS build: Xcode 16.4 and 26.6 fail with "Unable to parse empty data", so in CI that run warns and skips until the image's default Xcode can (27.2 can, locally). Until then `/verify` and `/release` are the iOS check. Never move the job to an older image, and never turn that skip into a failure.
+
+Each run **hard-fails only on a detected break**, recognized by the tool's `API breakage` marker. Never match a looser pattern such as `breaking change`: the tool prints "No breaking changes detected in …" for every clean product, so a run that fails for another reason would be reported as a break. When the baseline tag no longer builds on the CI toolchain, the run warns and skips rather than failing — every tag ≤ `v1.3.0` carries a portability bug that makes an API diff against them uncompilable. Do not "simplify" that branch into a plain failure.
 
 A deliberate break is the one expected red: ship it with the new tag and the gate re-baselines on the next run.
 

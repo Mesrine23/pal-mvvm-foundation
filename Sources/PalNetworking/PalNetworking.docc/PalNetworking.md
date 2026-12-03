@@ -4,7 +4,7 @@ A typed request/response client with an interceptor pipeline, single-flight auth
 
 ## Overview
 
-Apps define endpoints as one-line static factories returning ``Request`` values in their Data layer; ``HTTPClient`` sends them with typed `throws(NetworkError)`. Cross-cutting behavior composes as an interceptor onion over ``TransportRequest`` (canonical order: inspector → mock → logging → retry → auth → transport).
+Apps define endpoints as one-line static factories returning ``Request`` values in their Data layer; ``HTTPClient`` sends them with typed `throws(NetworkError)`. Cross-cutting behavior composes as an interceptor onion over ``TransportRequest`` (canonical order: inspector → mock → logging → retry → auth → capture → transport).
 
 For the narrative guide, see the repository's `Documentation/Products/PalNetworking.md`.
 
@@ -41,6 +41,7 @@ For the narrative guide, see the repository's `Documentation/Products/PalNetwork
 - ``TokenProvider``
 - ``TokenStore``
 - ``TokenRefreshService``
+- ``TransientRefreshFailure``
 - ``AuthTokens``
 - ``AuthEvent``
 - ``AuthError``

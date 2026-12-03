@@ -10,7 +10,7 @@ It is also the reference implementation of the canonical per-screen pattern — 
 
 ```bash
 # open Example/PalExample.xcodeproj, or:
-xcodebuild -project Example/PalExample.xcodeproj -scheme PalExample build
+xcodebuild -project Example/PalExample.xcodeproj -scheme PalExample -destination 'generic/platform=iOS Simulator' build
 ```
 
 The app must compile before any change is done. It builds for the iOS Simulator with 0 warnings — keep it that way.
@@ -18,6 +18,10 @@ The app must compile before any change is done. It builds for the iOS Simulator 
 ## Layout
 
 `Domain/` entities + use cases · `Data/` DTOs, mapping, repositories · `Features/{Users,Posts,Settings}/` screens · `Navigation/` coordinators + routes · `Composition/` the composition root · `Analytics/`, `FeatureFlags/` app-side conformances.
+
+## Text
+
+Every user-facing string lives in `PalExample/Localizable.xcstrings` under a flat lowerCamelCase key, and code reaches it through the generated symbol (`Text(.usersTitle)`, `String(localized: .settingsSignedInTitle)`). Add new text as a catalog key, never as a literal; `swift test` runs `LocalizationTests`, which fails on a broken catalog.
 
 ## Main-actor default isolation
 

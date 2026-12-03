@@ -1,8 +1,9 @@
 import Foundation
 import PalPresentation
 
-/// A popup over an intact screen — the channel for ACTION failures and
-/// confirmations (load failures belong to `ViewState`). Apps declare their
+/// A popup over an intact screen — the channel for ACTION failures and for
+/// questions before an action (load failures belong to `ViewState`; a
+/// confirmation after an action is an ``AppToast``). Apps declare their
 /// specific alerts as static factory extensions:
 ///
 /// ```swift
@@ -10,9 +11,9 @@ import PalPresentation
 ///     static func confirmDelete(name: String, onConfirm: @escaping @MainActor @Sendable () -> Void) -> AppAlert {
 ///         AppAlert(
 ///             kind: .warning,
-///             title: String(localized: "delete.title"),
-///             message: String(localized: "delete.message \(name)"),
-///             primary: AlertAction(String(localized: "delete.confirm"), role: .destructive, action: onConfirm),
+///             title: String(localized: .deleteTitle),
+///             message: String(localized: .deleteMessage(name)),
+///             primary: AlertAction(String(localized: .deleteConfirm), role: .destructive, action: onConfirm),
 ///             secondary: .cancel()
 ///         )
 ///     }
@@ -20,7 +21,7 @@ import PalPresentation
 /// ```
 public struct AppAlert: Identifiable, Sendable {
 
-    /// The alert's semantic flavor, driving its icon and accent.
+    /// The alert's semantic flavor, driving its icon and accent in the themed card.
     public enum Kind: Sendable {
 
         /// Neutral information.
@@ -29,7 +30,7 @@ public struct AppAlert: Identifiable, Sendable {
         /// A positive outcome.
         case success
 
-        /// A caution or confirmation.
+        /// A caution, or a question before a destructive action.
         case warning
 
         /// A failure.

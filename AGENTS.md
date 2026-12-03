@@ -28,12 +28,12 @@ Pal is a reusable, zero-dependency iOS foundation: one Swift Package, multiple l
 ```bash
 swift build        # all package targets
 swift test         # smoke + targeted tests
-# Example app: open Example/PalExample.xcodeproj (or xcodebuild -project ... -scheme PalExample)
+xcodebuild -project Example/PalExample.xcodeproj -scheme PalExample -destination 'generic/platform=iOS Simulator' build   # the Example app
 ```
 
-Every change must leave `swift build` + `swift test` green **and** the Example app compiling. CI runs `swift build` + `swift test` on every push to `main` or `develop` and on every PR; the Example app is verified locally.
+Every change must leave `swift build` + `swift test` green **and** the Example app compiling. CI runs `swift build` + `swift test` on every push to `main` or `develop` and on every PR, plus an iOS simulator build on `macos-15`; the Example app is verified locally.
 
-**CI builds on BOTH toolchain edges** (`macos-15` = Xcode 16 / Swift 6.1 — the consumer floor — and `macos-26` = the latest), plus an `api-stability` job. Newer SDKs concurrency-annotate system frameworks, so local green can hide strict-concurrency errors the floor hits — after touching any system-framework wrapper, check CI and fix with `@preconcurrency import <Framework>` (see the `v1.3.1` deviations entry):
+**CI builds on BOTH toolchain edges** (`macos-15` = Xcode 16 / Swift 6.1 — the consumer floor — and `macos-26` = the latest), plus an `api-stability` job. The host build compiles out `#if canImport(UIKit)` code, so the floor's iOS build is what compiles the UIKit-only wrappers on Swift 6.1. Newer SDKs concurrency-annotate system frameworks, so local green can hide strict-concurrency errors the floor hits — after touching any system-framework wrapper, check CI and fix with `@preconcurrency import <Framework>` (see the `v1.3.1` deviations entry):
 
 ```bash
 gh run list --limit 5           # after pushing a system-framework change
@@ -51,8 +51,8 @@ A change is finished only when every line below holds. Do not report completion 
 4. Every new public symbol carries a `///` doc comment **and** an entry in its product's `.docc` Topics.
 5. Affected docs are updated **in the same change** — product guide, DECISIONS, ARCHITECTURE, CONTRIBUTING status (see [Documentation map](#documentation-map)).
 6. If it ships in a release: a [CHANGELOG.md](CHANGELOG.md) entry exists, opening with an `Affects:` line.
-7. If it touched `Documentation/ADOPTERS.md`, `plugins/`, or `.claude-plugin/`: `Scripts/check-adopter-kit.sh` exits 0.
-8. The work sits on a pushed `feature/*` (or `hotfix/*`) branch — **not merged**.
+7. If it touched `Documentation/ADOPTERS.md`, `plugins/`, or `.claude-plugin/`: `Scripts/check-adopter-kit.sh` exits 0; during a release, `Scripts/check-adopter-kit.sh vX.Y.Z` with the version being prepared.
+8. The work sits on a pushed `feature/*` (or `hotfix/*`) branch — **not merged**. A release prep is the exception: it's committed on `develop`, as `/release` step 1 requires.
 
 ## Never
 
@@ -91,7 +91,7 @@ Every target declares ALL modules it directly imports (no transitive reliance). 
 
 ## Clean-code rules (binding)
 
-1. **No user-facing string literals in Views/ViewModels** — String Catalog keys via `String(localized:)`/generated symbols only.
+1. **No user-facing text or key literals in Views/ViewModels** — app copy lives in the String Catalog under named keys and reaches code through Xcode's generated symbols (`Text(.settingsTitle)`, `String(localized: .settingsTitle)`). Pal's own products read their named keys from `Bundle.module`, and DebugKit's UI is English-only ([DECISIONS §17](Documentation/DECISIONS.md)).
 2. **No implementation comments** — self-documenting naming; sole exception: a genuinely non-obvious constraint/workaround, explaining WHY never WHAT. No commented-out code. `// MARK:` dividers permitted. **`///` documentation comments are REQUIRED on every public symbol.**
 3. Follow the naming conventions above exactly.
 4. **No force-unwraps / `try!` / `as!`** — sole exception: DI resolution at the app's composition root (fail-fast by design).
@@ -111,7 +111,7 @@ Every screen: `@MainActor @Observable` ViewModel holding one or more `Loader<Val
 
 ## Patterns & evolution (binding)
 
-- **Delegation (child → owner):** when a child reports back to its owner (navigation, flow completion), use a `‹Context›Delegate` — `@MainActor`, `AnyObject`, held **weak**, intent-named. A closure for a one-shot callback; an `AsyncStream` for broadcast events (`AuthEvent`). See [DECISIONS §6](Documentation/DECISIONS.md).
+- **Delegation (child → owner):** when a child reports back to its owner (navigation, flow completion), use a `‹Context›Delegate` — `@MainActor`, `AnyObject`, held **weak**, intent-named. A closure for a one-shot callback; an `AsyncStream` for events (`AuthEvent`, whose stream has one consumer). See [DECISIONS §6](Documentation/DECISIONS.md).
 - **Compatibility — open to extension, closed to modification:** the public API is a contract for the apps on Pal. Additive only; new protocol requirements ship with default impls; **deprecate (`@available`), never delete** pre-major; consumers track SemVer **tags**, never branches. Details and the `api-stability` gate: [Sources/AGENTS.md](Sources/AGENTS.md).
 - **Source control:** GitFlow (`main` live/tagged · `develop` integration · `feature/*` off develop · `hotfix/*` off main → both). **Push the task branch and ask before merging.** Full policy in [CONTRIBUTING](CONTRIBUTING.md).
 - **Releases:** a release is `develop → main` plus a SemVer tag, a CHANGELOG entry, and a GitHub Release. **Every CHANGELOG entry opens with an `Affects:` line** naming the products it touches — how to derive and trim it is in [.claude/rules/changelog.md](.claude/rules/changelog.md), which loads when you open the file.

@@ -22,7 +22,7 @@ public struct DefaultsKey<Value: Codable & Sendable>: Sendable {
     /// Creates a typed defaults key.
     /// - Parameters:
     ///   - name: The raw defaults key name.
-    ///   - default: The value reads fall back to when nothing is stored.
+    ///   - defaultValue: The value reads fall back to when nothing is stored.
     public init(_ name: String, default defaultValue: Value? = nil) {
         self.name = name
         self.defaultValue = defaultValue

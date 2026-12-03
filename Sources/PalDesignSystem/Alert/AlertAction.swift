@@ -3,7 +3,8 @@ import SwiftUI
 /// One button of an ``AppAlert``.
 public struct AlertAction: Sendable {
 
-    /// The button's role, affecting its styling.
+    /// The button's role, affecting its styling. The system alert style maps
+    /// `.destructive` and `.cancel` to SwiftUI's button roles.
     public enum Role: Sendable {
 
         /// The default, accent-tinted action.
@@ -43,5 +44,16 @@ public struct AlertAction: Sendable {
     /// A localized "Cancel" action (ships in English and Greek).
     public static func cancel(_ action: @escaping @MainActor @Sendable () -> Void = {}) -> AlertAction {
         AlertAction(String(localized: "common.cancel", bundle: .module), role: .cancel, action: action)
+    }
+}
+
+extension AlertAction.Role {
+
+    var buttonRole: ButtonRole? {
+        switch self {
+        case .standard: nil
+        case .destructive: .destructive
+        case .cancel: .cancel
+        }
     }
 }

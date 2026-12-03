@@ -3,6 +3,7 @@ import SwiftUI
 private struct AppToastModifier: ViewModifier {
 
     @Binding var toast: AppToast?
+    var dismissActionTitle: String? = nil
 
     private static let animationDuration: TimeInterval = 0.3
 
@@ -10,7 +11,7 @@ private struct AppToastModifier: ViewModifier {
         content
             .overlay(alignment: .bottom) {
                 if let toast {
-                    ToastCard(toast: toast) { self.toast = nil }
+                    ToastCard(toast: toast, dismissActionTitle: dismissActionTitle) { self.toast = nil }
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                         .task(id: toast.id) {
                             try? await Task.sleep(for: toast.duration)
@@ -26,6 +27,7 @@ private struct AppToastModifier: ViewModifier {
 private struct ToastCard: View {
 
     let toast: AppToast
+    let dismissActionTitle: String?
     let dismiss: () -> Void
 
     @Environment(\.theme) private var theme
@@ -57,7 +59,7 @@ private struct ToastCard: View {
             }
         )
         .accessibilityElement(children: .combine)
-        .accessibilityAction(named: Text("common.dismiss", bundle: .module)) { dismiss() }
+        .accessibilityAction(named: dismissActionTitle.map { Text(verbatim: $0) } ?? Text("common.dismiss", bundle: .module)) { dismiss() }
     }
 
     private var iconName: String {
@@ -92,5 +94,14 @@ public extension View {
     /// `.sheet` — apply per presentation context.
     func appToast(_ toast: Binding<AppToast?>) -> some View {
         modifier(AppToastModifier(toast: toast))
+    }
+
+    /// Presents a toast like `appToast(_:)`, with the app's own name for the
+    /// accessibility action that dismisses it early.
+    /// - Parameters:
+    ///   - toast: The toast to show while non-`nil`.
+    ///   - dismissActionTitle: The already-localized name of the accessibility Dismiss action.
+    func appToast(_ toast: Binding<AppToast?>, dismissActionTitle: String) -> some View {
+        modifier(AppToastModifier(toast: toast, dismissActionTitle: dismissActionTitle))
     }
 }
