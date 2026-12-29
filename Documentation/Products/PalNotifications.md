@@ -116,6 +116,7 @@ notifications.setCategories([
 ## Notes
 
 - **Streams are broadcast**: each access to `responses`/`pushEvents` is an independent subscription — observe from several tasks, resubscribe freely. The latest push event replays to late subscribers (the token is state).
+- **Keep the foreground-policy closure quick**: it runs on the thread the system calls Pal on, usually the main one, and iOS waits for its answer before showing the notification.
 - **`userInfo` crosses as `[String: String]`** (strings + stringified numbers) — carry deep-link keys and ids; complex payload processing stays app-side.
 - **Simulator**: test push payloads with `xcrun simctl push booted com.your.bundle payload.apns` (grant permission in-app first).
 - **Rich push (Notification Service/Content Extensions)** are app **targets** — they can't usefully ship from SPM; add them app-side (guidance only, deliberately outside v1).
