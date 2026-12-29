@@ -4,6 +4,23 @@ Consumer-facing changes per release, newest first — **the** place for users an
 
 One tag versions all twelve products, so every entry opens with **`Affects:`** — the products that release touches. If you don't import them, you can skip the rest of the entry.
 
+## [1.6.2] — 2026-12-29
+
+**Affects:** PalNavigation
+
+One fix: `RouterView` could keep showing the old screen after a new one took its place, for example when a notification was tapped over an open detail. Every version since `v1.0.0` has the bug. No API change; read **Upgrading** before you bump.
+
+### Fixed
+- **A new screen no longer shows the one it replaced.** SwiftUI keeps a screen's `@State`, and with it the ViewModel, when another screen of the same type takes its place. `RouterView` now gives each screen its route as its identity, and each modal its presentation. The old screen used to stay up after:
+  - `Router.replace(with:)`, `navigate(to:strategy: .replace)`, or `popToRoot()` followed at once by `push(_:)`, at any depth and inside modals;
+  - `dismiss()` followed at once by `present(_:style:)`, for full-screen covers;
+  - a new `root` route whose payload differs.
+
+### Upgrading
+- **A route's whole payload counts.** Replacing `.detail(user)` with an edited copy of the same user now starts a new screen, where it used to keep the old one and its state. An equal route still keeps its screen and ViewModel.
+- **A replaced screen's own open sheets close with it.** They used to stay up over the wrong screen. Use `navigate(to:strategy: .append)` where replacing would lose the user's work.
+- **An `.id(route)` you added to a destination to work around this** can go.
+
 ## [1.6.1] — 2026-12-29
 
 **Affects:** PalNotifications
