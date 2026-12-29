@@ -5,6 +5,9 @@ import SwiftUI
 /// RouterView over the modal's child router**, so flows push internally and
 /// dismiss as a unit.
 ///
+/// Each pushed screen's identity is its route: a different route at the same depth is
+/// a new screen with new `@State`, and an equal route keeps the screen it has.
+///
 /// Receives its router (created by the owning coordinator) — it never creates one.
 /// The router is also published into the environment for descendant views.
 ///
@@ -49,7 +52,9 @@ public struct RouterView<Route: Routable, Destination: View>: View {
         NavigationStack(path: $router.path) {
             destination(root)
                 .navigationDestination(for: Route.self) { route in
-                    destination(route)
+                    // SwiftUI keeps a screen's `@State` when another route takes its place at the
+                    // same depth, so the old route's ViewModel would stay on screen.
+                    destination(route).id(route)
                 }
         }
         .sheet(item: modalItem(matching: .sheet)) { modal in
