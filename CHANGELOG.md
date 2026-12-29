@@ -4,6 +4,18 @@ Consumer-facing changes per release, newest first — **the** place for users an
 
 One tag versions all twelve products, so every entry opens with **`Affects:`** — the products that release touches. If you don't import them, you can skip the rest of the entry.
 
+## [1.6.1] — 2026-12-29
+
+**Affects:** PalNotifications
+
+One fix: tapping a notification could crash the app on a real iPhone. Every version since `v1.0.0` has the bug, so bump if you use `NotificationService`. No API change, and nothing to change in your code.
+
+### Fixed
+- **A notification tap no longer crashes the app on a device.** `NotificationService` told the system that a tap was handled from a background thread, and UIKit asserts the main thread there. It now answers on the main thread, both for taps and for notifications that arrive while the app is open. If you put your own `UNUserNotificationCenterDelegate` in front of Pal's to work around this, you can remove it.
+
+### Changed
+- **The `foregroundPresentation` closure runs on the thread the system calls Pal on,** before that call returns, instead of always on a background thread. Keep it quick: decide from the notification's values and return.
+
 ## [1.6.0] — 2026-12-03
 
 **Affects:** PalDebugKit, PalDesignSystem, PalNetworking, PalPersistence, PalPresentation
