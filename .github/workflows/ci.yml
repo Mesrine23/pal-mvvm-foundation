@@ -5,8 +5,20 @@ on:
     branches: [main, develop]
   pull_request:
 
+# A newer push to a branch or PR cancels its older run. Every commit on `main` gets a
+# group of its own, so a release's run is never cancelled by the next one.
+concurrency:
+  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: true
+
+# Each job skips a PR whose head is this repository's own `main` or `develop`: the push
+# to that branch already runs the same jobs on the same commit, and shows on the PR.
 jobs:
   build-and-test:
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name != github.repository ||
+      (github.head_ref != 'main' && github.head_ref != 'develop')
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v5
@@ -22,6 +34,10 @@ jobs:
         run: swift test
 
   build-and-test-latest:
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name != github.repository ||
+      (github.head_ref != 'main' && github.head_ref != 'develop')
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v5
@@ -33,6 +49,10 @@ jobs:
         run: swift test
 
   api-stability:
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name != github.repository ||
+      (github.head_ref != 'main' && github.head_ref != 'develop')
     # The iOS run needs an API digester that can read its own dump of an iOS build.
     # Xcode 16.4 and 26.6 can't ("Unable to parse empty data"), so that run warns and
     # skips until this image's default Xcode can; newer Xcodes reach macos-26 first.
