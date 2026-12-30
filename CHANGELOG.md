@@ -4,7 +4,7 @@ Consumer-facing changes per release, newest first — **the** place for users an
 
 One tag versions all twelve products, so every entry opens with **`Affects:`** — the products that release touches. If you don't import them, you can skip the rest of the entry.
 
-## [1.6.2] — 2026-12-29
+## [1.6.2] — 2026-12-30
 
 **Affects:** PalNavigation
 

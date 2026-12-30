@@ -143,7 +143,7 @@ Parked (owner hold / no verdict): keyboard utilities beyond `hideKeyboard()` · 
 >
 > **`v1.6.1` shipped** (2026-12-29): a PalNotifications hotfix. Tapping a notification could crash the app on a device, since `v1.0.0`: the delegate bridge used the `async` callbacks, whose completion handlers Swift calls on a background thread, and UIKit asserts the main thread. The bridge now implements the completion-handler callbacks and answers on the main thread, and `NotificationDelegateBridgeTests` pins it (see the deviations log). No API change.
 >
-> **`v1.6.2` shipped** (2026-12-29): a PalNavigation fix. `RouterView` kept a screen's `@State` ViewModel when another screen of the same type took its place, so a replaced route, a full-screen cover presented right after another was dismissed, or a root with a new payload showed the old screen, since `v1.0.0`. Each screen's identity is now its route and each modal's its presentation, and `RouterViewIdentityTests` pin it (see the deviations log). No API change; the CHANGELOG's Upgrading names two behavior changes.
+> **`v1.6.2` shipped** (2026-12-30): a PalNavigation fix. `RouterView` kept a screen's `@State` ViewModel when another screen of the same type took its place, so a replaced route, a full-screen cover presented right after another was dismissed, or a root with a new payload showed the old screen, since `v1.0.0`. Each screen's identity is now its route and each modal's its presentation, and `RouterViewIdentityTests` pin it (see the deviations log). No API change; the CHANGELOG's Upgrading names two behavior changes.
 
 ## Deviations log
 
