@@ -8,6 +8,13 @@ paths:
 
 `ci.yml` runs on every push to `main` or `develop` and on every pull request. `develop` is in that list deliberately: work merges there between releases, and without it a release candidate can reach the tag having never been built by CI.
 
+A PR whose head is this repository's own `develop` or `main` (a release, or the merge back) skips its `pull_request` jobs: the push run already tests that commit and shows on the PR. Two consequences:
+
+- **The push run must be green before a release PR merges.** The skipped jobs show as skipped, which GitHub doesn't count as a failure, so they prove nothing.
+- **Bring `main` back into `develop` before a release PR.** The push run tests `develop` as it is, not merged with a hotfix it lacks.
+
+A newer push cancels the older run of the same branch or PR, except on `main`, where every commit keeps its run. **A cancelled job is not a pass:** GitHub also cancels one that never gets a machine ("The job was not acquired by Runner"). Restart it with `gh run rerun <run-id> --failed`.
+
 ## Never drop the `macos-15` edge
 
 `build-and-test` (`macos-15`, Xcode 16 / Swift 6.1) is the **consumer floor**, and it is the job that catches what local development cannot: newer SDKs concurrency-annotate system frameworks, so a wrapper that compiles on the latest Xcode can fail there. It builds the package twice, for the host Mac and for the iOS simulator, because the host build compiles out `#if canImport(UIKit)` code: never drop the iOS build, or the UIKit-only wrappers stop being compiled on the floor. `build-and-test-latest` (`macos-26`) is the forward-looking edge. Both, always. Removing the floor edge silently ships breakage to every adopter on that toolchain.
