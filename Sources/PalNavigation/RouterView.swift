@@ -5,6 +5,10 @@ import SwiftUI
 /// RouterView over the modal's child router**, so flows push internally and
 /// dismiss as a unit.
 ///
+/// A screen's identity is its route, and a modal's is its presentation: a different
+/// route in the same place, or a new `present(_:style:)`, is a new screen with new
+/// `@State`. An equal route keeps the screen it has.
+///
 /// Receives its router (created by the owning coordinator) — it never creates one.
 /// The router is also published into the environment for descendant views.
 ///
@@ -38,22 +42,24 @@ public struct RouterView<Route: Routable, Destination: View>: View {
     public var body: some View {
         #if os(iOS)
         stack.fullScreenCover(item: modalItem(matching: .fullScreenCover)) { modal in
-            RouterView(router: modal.childRouter, root: modal.route, destination: destination)
+            RouterView(router: modal.childRouter, root: modal.route, destination: destination).id(modal.id)
         }
         #else
         stack
         #endif
     }
 
+    // The `.id`s here and on the modals: SwiftUI keeps a screen's `@State` when another one of
+    // the same type takes its place, so the old one's ViewModel would stay on screen.
     private var stack: some View {
         NavigationStack(path: $router.path) {
-            destination(root)
+            destination(root).id(root)
                 .navigationDestination(for: Route.self) { route in
-                    destination(route)
+                    destination(route).id(route)
                 }
         }
         .sheet(item: modalItem(matching: .sheet)) { modal in
-            RouterView(router: modal.childRouter, root: modal.route, destination: destination)
+            RouterView(router: modal.childRouter, root: modal.route, destination: destination).id(modal.id)
         }
         .environment(router)
     }
